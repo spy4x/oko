@@ -63,7 +63,8 @@ steps:
       - go version
       - go mod verify
       - go vet ./...
-      - gofmt -l .
+      # gofmt -l exits 0 even when it lists files: fail on a non-empty list.
+      - test -z "$$(gofmt -l .)" || { gofmt -l .; exit 1; }
       # gcc/musl-dev needed for `go test -race` (cgo required).
       - apk add --no-cache gcc musl-dev
       - go test -race -count=1 ./...

@@ -133,6 +133,16 @@ func TestValidate(t *testing.T) {
 			FileConfig{Servers: []Server{{Name: "Home", Services: []Service{{Name: "X", URL: "u", GatusHost: "uptime-cloud"}}}}},
 			"endpoint and gatus_host must both be set",
 		},
+		{
+			"aliases ok",
+			FileConfig{Servers: []Server{{Name: "Home", Services: []Service{{Name: "X", URL: "u", Aliases: []string{"graf", "дашборды"}}}}}},
+			"",
+		},
+		{
+			"alias with the separator",
+			FileConfig{Servers: []Server{{Name: "Home", Services: []Service{{Name: "X", URL: "u", Aliases: []string{"a|b"}}}}}},
+			`must not contain "|"`,
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -211,6 +221,23 @@ func TestConfig_File_MissingFile(t *testing.T) {
 	_, err := c.File()
 	if err == nil {
 		t.Fatal("expected error for missing file")
+	}
+}
+
+func TestConfig_File_ReadsAliases(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "config.json")
+	body := `{"servers":[{"name":"Home","services":[{"name":"Grafana","url":"u","aliases":["graf","дашборды"]}]}]}`
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := Config{filePath: p}
+	fc, err := c.File()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	got := strings.Join(fc.Servers[0].Services[0].Aliases, ",")
+	if got != "graf,дашборды" {
+		t.Errorf("aliases = %q, want %q", got, "graf,дашборды")
 	}
 }
 

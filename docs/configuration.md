@@ -19,6 +19,7 @@ minimum.
           "url":          "https://books.${DOMAIN}",
           "icon":         "📚",
           "description":  "Audiobook and podcast library with streaming",
+          "aliases":      ["podcasts", "книги"],
           "product":      "Audiobookshelf",
           "product_url":  "https://www.audiobookshelf.org/",
           "endpoint":     "home_audiobookshelf",
@@ -42,6 +43,23 @@ only one of them is rejected. With neither, the service always
 renders as healthy (no status pill). `hidden: true` skips rendering
 the card but still runs the gatus fetch — useful when phasing out
 a service.
+
+**`aliases`**: other names the search finds a service by, such as
+`["graf", "metrics", "дашборды"]`. The search already ignores case and
+accents, reads `ё` as `е` and Cyrillic as Latin, so `gosuslugi` finds
+"ГосУслуги" with no alias; aliases are for real synonyms. An alias may
+not contain `|`. A card found through an alias says so: `alias "graf"`.
+
+**Search**: each query word must start a word of the service's name,
+aliases, product, the first label of its URL host, description or server
+name. When nothing matches, the query is read in the other keyboard
+layout (ЙЦУКЕН and QWERTY), then with one typo allowed in words of four
+letters or more; the page says "Showing results for …" when that
+happened. Best first: exact name or alias, name prefix, a word of the
+name or an alias, product, host, description, server, typo; ties keep
+config order, so the same query always opens the same service. The
+keys are in the [README](../README.md#why-oko). Hidden services are not
+searchable.
 
 **`${DOMAIN}` substitution**: in `url`, the literal token `${DOMAIN}`
 is replaced at render time with the `DOMAIN` env var. No other env

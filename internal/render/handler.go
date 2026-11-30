@@ -20,6 +20,7 @@ import (
 	"html/template"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
@@ -27,6 +28,7 @@ import (
 	"github.com/spy4x/oko/internal/cache"
 	"github.com/spy4x/oko/internal/config"
 	"github.com/spy4x/oko/internal/gatus"
+	"github.com/spy4x/oko/web"
 )
 
 // Defaults applied to PageData when the catalog has no explicit values.
@@ -67,6 +69,9 @@ type SectionView struct {
 // "unknown" and never counted as healthy in the section counter.
 type ServiceView struct {
 	Name        string
+	Aliases     string // the catalog's aliases joined with "|", for the search field
+	Host        string // first label of the URL's host, for the search field
+	Server      string // the section's name, for the search field
 	Product     string
 	ProductURL  string
 	URL         string
@@ -190,6 +195,7 @@ func buildPage(domain string, file config.FileConfig, status map[string]gatus.St
 				st = status[k]
 			}
 			sv := serviceViewFrom(svc, domain, st)
+			sv.Server = server.Name
 			sec.Services = append(sec.Services, sv)
 
 			switch {
@@ -247,15 +253,17 @@ func buildPage(domain string, file config.FileConfig, status map[string]gatus.St
 }
 
 func serviceViewFrom(s config.Service, domain string, st gatus.Status) ServiceView {
-	url := s.URL
-	if strings.Contains(url, "${DOMAIN}") {
-		url = strings.ReplaceAll(url, "${DOMAIN}", domain)
+	link := s.URL
+	if strings.Contains(link, "${DOMAIN}") {
+		link = strings.ReplaceAll(link, "${DOMAIN}", domain)
 	}
 	sv := ServiceView{
 		Name:        s.Name,
+		Aliases:     strings.Join(s.Aliases, "|"),
+		Host:        hostLabel(link),
 		Product:     s.Product,
 		ProductURL:  s.ProductURL,
-		URL:         url,
+		URL:         link,
 		Icon:        s.Icon,
 		Description: s.Description,
 		Healthy:     true, // unknown treated as healthy (no red border)
@@ -282,6 +290,18 @@ func serviceViewFrom(s config.Service, domain string, st gatus.Status) ServiceVi
 		}
 	}
 	return sv
+}
+
+// hostLabel is the first label of the link's host ("grafana" for
+// https://grafana.example.com/x), which people often remember a service
+// by. "" when the link has no host.
+func hostLabel(link string) string {
+	u, err := url.Parse(link)
+	if err != nil {
+		return ""
+	}
+	label, _, _ := strings.Cut(u.Hostname(), ".")
+	return label
 }
 
 // uptimeClass maps a 0..100 uptime percentage to a CSS modifier.
@@ -324,5 +344,8 @@ func funcMap() template.FuncMap {
 		// product URLs and service URLs which we construct ourselves
 		// from the static catalog — never from request input.
 		"safeURL": func(s string) template.URL { return template.URL(s) },
+		// searchJS is the launcher's matcher, embedded from web/search.js:
+		// a file of this repository, never catalog data.
+		"searchJS": func() template.JS { return template.JS(web.SearchJS) },
 	}
 }

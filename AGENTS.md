@@ -44,6 +44,8 @@ internal/cache/              — single-flight TTL cache with background refresh
 internal/gatus/              — fetch + parse gatus badge SVGs
 internal/render/             — HTTP handler, html/template wrapper
 web/template.html            — single template file, all UI in one
+web/search.js                — search matcher, embedded (web/embed.go) and inlined
+web/search.test.js           — its case table, run by Deno (CI step `matcher`)
 config.example.json          — demo catalog (override via CONFIG_PATH mount)
 ```
 
@@ -76,6 +78,7 @@ config.example.json          — demo catalog (override via CONFIG_PATH mount)
           "url":          "...",
           "icon":         "...",
           "description":  "...",
+          "aliases":      ["..."],
           "product":      "...",
           "product_url":  "...",
           "endpoint":     "...",
@@ -116,6 +119,7 @@ text format, `internal/gatus/client.go` needs updating.
 
 ```bash
 go test ./...
+deno test web/
 ```
 
 Tests use `httptest` for mocking gatus responses and `t.TempDir()` for

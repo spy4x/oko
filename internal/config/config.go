@@ -19,6 +19,7 @@
 //	          "url":         "https://books.${DOMAIN}",
 //	          "icon":        "📚",
 //	          "description": "Audiobook and podcast library with streaming",
+//	          "aliases":     ["podcasts", "книги"],
 //	          "product":     "Audiobookshelf",
 //	          "product_url": "https://www.audiobookshelf.org/",
 //	          "endpoint":    "home_audiobookshelf",
@@ -71,16 +72,21 @@ type Server struct {
 // the gatus instance that exposes that key (must match a host in
 // Config.UptimeHosts). If either is empty, no gatus lookup happens
 // for this service — it always renders as healthy.
+//
+// Aliases are other names the search field finds the service by. The
+// matcher already folds case, accents and Cyrillic/Latin spelling, so
+// aliases are for real synonyms ("graf", "metrics", "дашборды").
 type Service struct {
-	Name        string `json:"name"`
-	URL         string `json:"url"`
-	Icon        string `json:"icon,omitempty"`
-	Description string `json:"description,omitempty"`
-	Product     string `json:"product,omitempty"`
-	ProductURL  string `json:"product_url,omitempty"`
-	Endpoint    string `json:"endpoint,omitempty"`
-	GatusHost   string `json:"gatus_host,omitempty"`
-	Hidden      bool   `json:"hidden,omitempty"`
+	Name        string   `json:"name"`
+	URL         string   `json:"url"`
+	Icon        string   `json:"icon,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Aliases     []string `json:"aliases,omitempty"`
+	Product     string   `json:"product,omitempty"`
+	ProductURL  string   `json:"product_url,omitempty"`
+	Endpoint    string   `json:"endpoint,omitempty"`
+	GatusHost   string   `json:"gatus_host,omitempty"`
+	Hidden      bool     `json:"hidden,omitempty"`
 }
 
 // HasGatus reports whether this service participates in gatus lookups.
@@ -300,6 +306,13 @@ func validate(f FileConfig) error {
 					"servers[%d].services[%d] (%s): endpoint and gatus_host must both be set or both empty",
 					i, j, svc.Name,
 				)
+			}
+			// The page joins aliases with "|", so one containing it
+			// would split into two.
+			for k, alias := range svc.Aliases {
+				if strings.Contains(alias, "|") {
+					return fmt.Errorf("servers[%d].services[%d] (%s): aliases[%d] %q must not contain \"|\"", i, j, svc.Name, k, alias)
+				}
 			}
 		}
 	}

@@ -27,6 +27,7 @@
         },
         {
           "name": "Photo library",
+          "aliases": ["pictures", "фото"],
           "url": "https://photos.${DOMAIN}",
           "icon": "📸",
           "description": "Self-hosted photo and video backup",
@@ -62,6 +63,7 @@
       "services": [
         {
           "name": "Password manager",
+          "aliases": ["bitwarden", "vault", "пароли"],
           "url": "https://passwords.${DOMAIN}",
           "icon": "🔑",
           "description": "Password and secrets vault",
@@ -109,6 +111,40 @@
           "product_url": "https://ntfy.sh/",
           "endpoint": "cloud_ntfy",
           "gatus_host": "uptime-home"
+        },
+        {
+          "name": "Grafana",
+          "aliases": ["dashboards", "дашборды"],
+          "url": "https://grafana.${DOMAIN}",
+          "icon": "📊",
+          "description": "Dashboards over metrics and logs",
+          "product": "Grafana",
+          "product_url": "https://grafana.com/oss/grafana/",
+          "endpoint": "cloud_grafana",
+          "gatus_host": "uptime-home"
+        },
+        {
+          "name": "Prometheus",
+          "aliases": ["metrics", "метрики"],
+          "url": "https://prom.${DOMAIN}",
+          "icon": "📈",
+          "description": "Metrics collection and alerting",
+          "product": "Prometheus",
+          "product_url": "https://prometheus.io/",
+          "endpoint": "cloud_prometheus",
+          "gatus_host": "uptime-home"
+        }
+      ]
+    },
+    {
+      "name": "Bookmarks",
+      "services": [
+        {
+          "name": "ГосУслуги",
+          "aliases": ["public services"],
+          "url": "https://www.gosuslugi.ru/",
+          "icon": "🏛️",
+          "description": "Government services portal"
         }
       ]
     }

@@ -111,9 +111,76 @@
         margin: 0 auto 16px;
       }
 
+      .search-label {
+        display: block;
+        margin: 0 0 8px 18px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-secondary);
+      }
+
+      .search-field { position: relative; }
+
+      /* The shortcut hint inside the field; the script fills in ⌘ on Macs. */
+      .search-kbd {
+        position: absolute;
+        top: 50%;
+        right: 16px;
+        transform: translateY(-50%);
+        pointer-events: none;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-secondary);
+        background: var(--bg-stat);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 1px 6px;
+      }
+      .search-kbd[hidden] { display: none; }
+
+      .search-status {
+        margin: 10px 0 0;
+        text-align: center;
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+      .search-status[hidden] { display: none; }
+      .search-status .note {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--text-primary);
+      }
+      .search-status kbd {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        background: var(--bg-stat);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 1px 5px;
+        color: var(--text-secondary);
+      }
+
+      /* Read by screen readers, invisible on screen. */
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* Key hints mean nothing on a phone. */
+      @media (hover: none) and (pointer: coarse) {
+        .search-kbd, .search-keys { display: none; }
+      }
+
       .search {
         width: 100%;
-        padding: 14px 18px 14px 46px;
+        padding: 14px 72px 14px 46px;
         font: 500 15px var(--font);
         background: var(--bg-card);
         border: 1px solid var(--border);
@@ -133,23 +200,6 @@
       }
 
       .search::placeholder { color: var(--text-muted); }
-
-      .search-hint {
-        margin: 10px 0 0;
-        text-align: center;
-        font-size: 12px;
-        color: var(--text-muted);
-      }
-
-      .search-hint kbd {
-        font-family: var(--font-mono);
-        font-size: 11px;
-        background: var(--bg-stat);
-        border: 1px solid var(--border);
-        border-radius: 4px;
-        padding: 1px 5px;
-        color: var(--text-secondary);
-      }
 
       .no-results {
         display: none;
@@ -316,6 +366,28 @@
         outline-offset: -2px;
       }
 
+      /* The search's top match: Enter opens it. */
+      .service.is-active {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+        background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-card);
+        scroll-margin: 24px;
+      }
+
+      .service-name mark {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border-radius: 3px;
+      }
+
+      /* Why a card matched when the reason is not on it: an alias or host. */
+      .service-why {
+        margin: 6px 0 0;
+        font-size: 11px;
+        font-family: var(--font-mono);
+        color: var(--text-secondary);
+      }
+
       .service-icon {
         font-size: 36px;
         line-height: 1;
@@ -329,6 +401,12 @@
         letter-spacing: -0.005em;
         margin-bottom: 4px;
         color: var(--text-primary);
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+        overflow-wrap: anywhere;
       }
 
       .service-description {
@@ -416,7 +494,8 @@
         justify-content: center;
         gap: 4px;
         font-size: 11px;
-        color: var(--text-muted);
+        /* Secondary, not muted: the muted colour fails 4.5:1 contrast. */
+        color: var(--text-secondary);
         text-decoration: underline;
         text-decoration-color: rgba(255, 255, 255, 0.18);
         text-underline-offset: 2px;
@@ -504,24 +583,30 @@
         <p class="header-sub">{{ .Subtitle }}</p>
       </header>
 
-      <div class="search-wrap">
-        <input
-          type="search"
-          class="search"
-          id="search"
-          placeholder="Search by name, product, or description…"
-          autocomplete="off"
-          spellcheck="false"
-          aria-label="Search services"
-        >
-        <p class="search-hint">
-          Try <kbd>/</kbd> to focus · <kbd>Esc</kbd> to clear
+      <div class="search-wrap" role="search">
+        <label class="search-label" for="search">Search services</label>
+        <div class="search-field">
+          <input
+            type="search"
+            class="search"
+            id="search"
+            placeholder="Name, alias, product or host…"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="go"
+            aria-describedby="searchStatus"
+          >
+          <kbd class="search-kbd" id="searchKbd" aria-hidden="true" hidden>Ctrl K</kbd>
+        </div>
+        <p class="search-status" id="searchStatus" hidden></p>
+        <p class="search-status search-keys" id="searchIdle" hidden>
+          <kbd>/</kbd> to search · <kbd>Esc</kbd> to clear
         </p>
+        <p class="visually-hidden" id="searchLive" aria-live="polite"></p>
       </div>
 
-      <div id="noResults" class="no-results">No services match your search.</div>
-
       <main>
+        <div id="noResults" class="no-results"></div>
         {{ range .Sections }}
         <section class="section" data-section="{{ .Name }}">
           <div class="section-header">
@@ -539,14 +624,14 @@
           </div>
           <ul class="grid">
             {{ range .Services }}
-            <li class="service{{ if .Down }} service--down{{ else if .Unknown }} service--unknown{{ end }}" data-endpoint="{{ .Endpoint }}">
-              {{ if .Down }}
-              <a href="{{ .DetailURL | safeURL }}" target="_blank" rel="noopener" class="service-main" title="Down — open uptime page">
-              {{ else }}
-              <a href="{{ .URL | safeURL }}" target="_blank" rel="noopener" class="service-main">
-              {{ end }}
+            <li class="service{{ if .Down }} service--down{{ else if .Unknown }} service--unknown{{ end }}" data-endpoint="{{ .Endpoint }}"
+                data-name="{{ .Name }}" data-aliases="{{ .Aliases }}" data-product="{{ .Product }}"
+                data-host="{{ .Host }}" data-description="{{ .Description }}" data-server="{{ .Server }}">
+              {{/* The main link always opens the service, down or not; the
+                   uptime pill is the way to the uptime page. */}}
+              <a href="{{ .URL | safeURL }}" target="_blank" rel="noopener" class="service-main"{{ if .Down }} title="Down: opens the service anyway"{{ end }}>
                 <div class="service-icon">{{ .Icon }}</div>
-                <div class="service-name">{{ .Name }}</div>
+                <div class="service-name" title="{{ .Name }}">{{ .Name }}</div>
                 <p class="service-description">{{ .Description }}</p>
               </a>
               {{ if .Unknown }}
@@ -586,49 +671,230 @@
       </footer>
     </div>
 
+    <script>{{ searchJS }}</script>
     <script>
       (function () {
         "use strict";
 
-        // --- Search ---
+        // --- Launcher: matching lives in web/search.js (okoSearch) ---
         var search = document.getElementById("search");
+        var statusEl = document.getElementById("searchStatus");
+        var live = document.getElementById("searchLive");
+        var kbdHint = document.getElementById("searchKbd");
+        var idleHint = document.getElementById("searchIdle");
         var noResults = document.getElementById("noResults");
-        var sections = document.querySelectorAll(".section");
+        var main = document.querySelector("main");
+        var sections = Array.prototype.slice.call(document.querySelectorAll(".section"));
+        var cards = Array.prototype.slice.call(document.querySelectorAll(".service"));
+        var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+        var isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+        var active = null;
+        var last = null; // the latest search result with hits; null when empty
+        var announceTimer = 0;
 
-        function escapeRegex(s) {
-          return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        kbdHint.textContent = isMac ? "⌘ K" : "Ctrl K";
+        kbdHint.hidden = false;
+        idleHint.hidden = false;
+
+        var items = cards.map(function (card) {
+          var d = card.dataset;
+          return okoSearch.prepare({
+            name: d.name,
+            aliases: d.aliases ? d.aliases.split("|") : [],
+            product: d.product,
+            host: d.host,
+            description: d.description,
+            server: d.server,
+          });
+        });
+
+        function el(tag, className, text) {
+          var node = document.createElement(tag);
+          if (className) node.className = className;
+          if (text != null) node.textContent = text;
+          return node;
         }
 
-        function buildMatcher(query) {
-          if (!query) return function () { return true };
-          if (query.length <= 2) {
-            var re = new RegExp("\\b" + escapeRegex(query), "i");
-            return function (text) { return re.test(text) };
+        function nameOf(card) { return card.dataset.name; }
+
+        /** The name with the matched ranges in <mark>, built as text nodes. */
+        function paintName(card, marks) {
+          var target = card.querySelector(".service-name");
+          var name = nameOf(card);
+          target.textContent = "";
+          var at = 0;
+          (marks || []).forEach(function (r) {
+            if (r[0] > at) target.appendChild(document.createTextNode(name.slice(at, r[0])));
+            target.appendChild(el("mark", "", name.slice(r[0], r[1])));
+            at = r[1];
+          });
+          if (at < name.length) target.appendChild(document.createTextNode(name.slice(at)));
+        }
+
+        function paintWhy(card, why) {
+          var line = card.querySelector(".service-why");
+          if (!why) {
+            if (line) line.remove();
+            return;
           }
-          return function (text) {
-            return text.toLowerCase().indexOf(query) !== -1;
-          };
+          if (!line) {
+            line = el("p", "service-why");
+            card.querySelector(".service-name").after(line);
+          }
+          line.textContent = why.field + " “" + why.value + "”";
+        }
+
+        function visibleCards() {
+          return Array.prototype.slice.call(document.querySelectorAll(".service"))
+            .filter(function (card) { return card.style.display !== "none"; });
+        }
+
+        function setActive(card, scroll) {
+          if (active) active.classList.remove("is-active");
+          active = card;
+          if (!card) return;
+          card.classList.add("is-active");
+          if (scroll) {
+            card.scrollIntoView({ block: "nearest", behavior: reduceMotion.matches ? "auto" : "smooth" });
+          }
+        }
+
+        function announce(text, delay) {
+          clearTimeout(announceTimer);
+          announceTimer = setTimeout(function () { live.textContent = text; }, delay);
+        }
+
+        /** The line under the field: result count, correction, top match and keys. */
+        function paintStatus(count, correction) {
+          statusEl.textContent = "";
+          if (correction) {
+            statusEl.appendChild(el("span", "note", "Showing results for “" + correction.query + "”"));
+          }
+          var top = active ? nameOf(active) : "";
+          var down = active && active.classList.contains("service--down");
+          statusEl.appendChild(document.createTextNode(
+            count + (count === 1 ? " result" : " results") + " · ↵ " + top + (down ? " · down, opens anyway" : ""),
+          ));
+          var keys = el("span", "search-keys");
+          [["Ctrl ↵", "new tab"], ["↑↓", "move"], ["Esc", "clear"]].forEach(function (k) {
+            keys.appendChild(document.createTextNode(" · "));
+            keys.appendChild(el("kbd", "", k[0] === "Ctrl ↵" && isMac ? "⌘ ↵" : k[0]));
+            keys.appendChild(document.createTextNode(" " + k[1]));
+          });
+          statusEl.appendChild(keys);
+          statusEl.hidden = false;
+        }
+
+        /** Back to the configured layout, exactly as the server rendered it. */
+        function restore() {
+          sections.forEach(function (section) {
+            main.appendChild(section);
+            section.classList.remove("hidden");
+          });
+          cards.forEach(function (card) {
+            card.parentNode.appendChild(card);
+            card.style.display = "";
+            paintName(card, null);
+            paintWhy(card, null);
+          });
+          setActive(null);
+          last = null;
+          statusEl.hidden = true;
+          idleHint.hidden = false;
+          noResults.classList.remove("visible");
+          announce("", 0);
         }
 
         function runSearch() {
           var q = search.value.trim();
-          var matcher = buildMatcher(q);
-          var anyVisible = false;
-          sections.forEach(function (section) {
-            var items = section.querySelectorAll(".service");
-            var has = false;
-            items.forEach(function (it) {
-              var match = matcher(it.textContent);
-              it.style.display = match ? "" : "none";
-              if (match) has = true;
-            });
-            section.classList.toggle("hidden", !has);
-            if (has) anyVisible = true;
+          if (!q) return restore();
+          idleHint.hidden = true;
+          var result = okoSearch.rank(items, q);
+          last = result.hits.length ? result : null;
+          var shown = new Set();
+          result.hits.forEach(function (hit) {
+            var card = cards[hit.index];
+            shown.add(card);
+            card.parentNode.appendChild(card);
+            card.style.display = "";
+            paintName(card, hit.marks);
+            paintWhy(card, hit.why);
           });
-          noResults.classList.toggle("visible", !anyVisible && q !== "");
+          cards.forEach(function (card) {
+            if (!shown.has(card)) card.style.display = "none";
+          });
+          // Sections follow their best card; sections with none go last, hidden.
+          var bySection = new Map();
+          result.hits.forEach(function (hit, at) {
+            var section = cards[hit.index].closest(".section");
+            if (!bySection.has(section)) bySection.set(section, at);
+          });
+          sections.slice().sort(function (a, b) {
+            var ra = bySection.has(a) ? bySection.get(a) : Infinity;
+            var rb = bySection.has(b) ? bySection.get(b) : Infinity;
+            return ra - rb;
+          }).forEach(function (section) {
+            main.appendChild(section);
+            section.classList.toggle("hidden", !bySection.has(section));
+          });
+
+          var count = result.hits.length;
+          if (!count) {
+            setActive(null);
+            statusEl.hidden = true;
+            noResults.textContent = "No service matches “" + q +
+              "”. Check the spelling or add an alias in config.json.";
+            noResults.classList.add("visible");
+            announce(noResults.textContent, 250);
+            return;
+          }
+          noResults.classList.remove("visible");
+          setActive(cards[result.hits[0].index], false);
+          paintStatus(count, result.correction);
+          announce(
+            (result.correction ? "Showing results for " + result.correction.query + ". " : "") +
+              count + (count === 1 ? " result" : " results") + ". Top: " + nameOf(active) +
+              ". Enter to open.",
+            250,
+          );
+        }
+
+        function move(step) {
+          var list = visibleCards();
+          if (!list.length) return;
+          var at = list.indexOf(active);
+          var next = at < 0 ? (step > 0 ? 0 : list.length - 1) : (at + step + list.length) % list.length;
+          setActive(list[next], true);
+          if (last) paintStatus(last.hits.length, last.correction);
+          announce(nameOf(active) + ", " + (next + 1) + " of " + list.length, 0);
+        }
+
+        function open(newTab) {
+          if (!active) return;
+          var href = active.querySelector(".service-main").href;
+          if (newTab) window.open(href, "_blank", "noopener");
+          else window.location.assign(href);
         }
 
         search.addEventListener("input", runSearch);
+        search.addEventListener("keydown", function (e) {
+          if (e.isComposing) return;
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            move(e.key === "ArrowDown" ? 1 : -1);
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            open(e.ctrlKey || e.metaKey);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            if (search.value) {
+              search.value = "";
+              restore();
+            } else {
+              search.blur();
+            }
+          }
+        });
 
         // --- Search autofocus on load (best effort) ---
         var interacted = false;
@@ -657,16 +923,17 @@
         }
 
         // --- Keyboard shortcuts ---
+        // Ctrl/⌘+K anywhere; "/" only outside text fields, so it can be typed.
+        function inTextField(target) {
+          return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
+        }
         document.addEventListener("keydown", function (e) {
-          if (e.key === "/" && document.activeElement !== search && !e.metaKey && !e.ctrlKey) {
+          var ctrlK = (e.ctrlKey || e.metaKey) && !e.altKey && e.code === "KeyK";
+          var slash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !inTextField(e.target);
+          if (ctrlK || slash) {
             e.preventDefault();
             search.focus();
             search.select();
-          }
-          if (e.key === "Escape" && document.activeElement === search) {
-            search.value = "";
-            runSearch();
-            search.blur();
           }
         });
       })();

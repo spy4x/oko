@@ -986,3 +986,91 @@ func TestPage_HeaderStripJavascriptURLIsNeutralised(t *testing.T) {
 		t.Errorf("javascript: URL reached the iframe src; body:\n%s", body)
 	}
 }
+
+// Every field the search matches on is on the card, so the page works
+// from the HTML alone (issue #25).
+func TestPage_CardCarriesTheSearchFields(t *testing.T) {
+	body := renderProductionPage(t, `{"servers":[{"name":"Cloud","services":[
+	  {"name":"Grafana","url":"https://grafana.${DOMAIN}/d","aliases":["graf","дашборды"],
+	   "product":"Grafana Labs","description":"Dashboards","endpoint":"g","gatus_host":"uptime-cloud"}
+	]}]}`, nil)
+	card := cardOf(t, body, "uptime-cloud|g")
+	for _, want := range []string{
+		`data-name="Grafana"`,
+		`data-aliases="graf|дашборды"`,
+		`data-product="Grafana Labs"`,
+		`data-host="grafana"`,
+		`data-description="Dashboards"`,
+		`data-server="Cloud"`,
+	} {
+		if !strings.Contains(card, want) {
+			t.Errorf("card lacks %s; got:\n%s", want, card)
+		}
+	}
+}
+
+func TestPage_AliasWithHTMLIsEscaped(t *testing.T) {
+	body := renderProductionPage(t, `{"servers":[{"name":"S","services":[
+	  {"name":"X","url":"u","aliases":["\"><script>alert(1)</script>"],"endpoint":"x","gatus_host":"uptime-cloud"}
+	]}]}`, nil)
+	card := cardOf(t, body, "uptime-cloud|x")
+	if strings.Contains(card, "<script>alert(1)") {
+		t.Fatalf("alias reached the page as HTML; card:\n%s", card)
+	}
+	if !strings.Contains(card, `data-aliases="&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"`) {
+		t.Errorf("alias not rendered as escaped text; card:\n%s", card)
+	}
+}
+
+func TestPage_HiddenServiceIsNotSearchable(t *testing.T) {
+	body := renderProductionPage(t, `{"servers":[{"name":"S","services":[
+	  {"name":"Shown","url":"u"},
+	  {"name":"Secret","url":"v","aliases":["hush"],"hidden":true}
+	]}]}`, nil)
+	if strings.Contains(body, "Secret") || strings.Contains(body, "hush") {
+		t.Errorf("hidden service reached the page; body:\n%s", body)
+	}
+}
+
+// A down card's main link opens the service, so the launcher opens it
+// like any other; the uptime pill still leads to the uptime page.
+func TestPage_DownCardMainLinkOpensTheService(t *testing.T) {
+	down := false
+	uptime := 97.0
+	body := renderProductionPage(t, `{"servers":[{"name":"S","services":[
+	  {"name":"D","url":"https://d.example.com","endpoint":"d","gatus_host":"uptime-cloud"}
+	]}]}`, map[string]gatus.Status{
+		"uptime-cloud|d": {Healthy: &down, Uptime: &uptime, DetailURL: "https://uptime-cloud.example.com/endpoints/d"},
+	})
+	card := cardOf(t, body, "uptime-cloud|d")
+	if !strings.Contains(card, `<a href="https://d.example.com" target="_blank" rel="noopener" class="service-main"`) {
+		t.Errorf("down card's main link should open the service; card:\n%s", card)
+	}
+	if got := strings.Count(card, `href="https://uptime-cloud.example.com/endpoints/d"`); got != 1 {
+		t.Errorf("want one link to the uptime page (the pill), got %d; card:\n%s", got, card)
+	}
+}
+
+// The matcher is inlined, so the launcher needs no second request.
+func TestPage_InlinesTheMatcher(t *testing.T) {
+	body := renderProductionPage(t, `{"servers":[{"name":"S","services":[{"name":"A","url":"u"}]}]}`, nil)
+	if !strings.Contains(body, "globalThis.okoSearch = (() =>") {
+		t.Errorf("page lacks the inlined matcher")
+	}
+	if strings.Contains(body, `<script src=`) {
+		t.Errorf("page loads a script from elsewhere")
+	}
+}
+
+func TestHostLabel(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://grafana.example.com/x": "grafana",
+		"https://localhost:3000":        "localhost",
+		"relative/path":                 "",
+		"%zz":                           "",
+	} {
+		if got := hostLabel(in); got != want {
+			t.Errorf("hostLabel(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

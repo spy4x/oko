@@ -27,15 +27,29 @@ I built it for my own servers and run it at
 
 ## Why oko
 
-- **One page, every service.** Grouped by server, searchable, with `/` to focus
-  the search and `Esc` to clear it.
+- **One page, every service, one keystroke away.** Type `graf`, press Enter,
+  Grafana opens. The search forgives word order, prefixes, one typo, Cyrillic or
+  Latin spelling (`gosuslugi` finds ГосУслуги) and the wrong keyboard layout,
+  and finds a service by its `aliases`:
+
+  ```json
+  { "name": "Grafana", "url": "https://grafana.${DOMAIN}", "aliases": ["graf", "metrics", "дашборды"] }
+  ```
+
+  | Key                | Does                                           |
+  | ------------------ | ---------------------------------------------- |
+  | `Ctrl K`, `⌘ K`, `/` | Focus the search and select its text (`/` outside text fields) |
+  | `Enter`            | Open the highlighted service in this tab       |
+  | `Ctrl Enter`, `⌘ Enter` | Open it in a new tab                      |
+  | `↑` `↓`            | Move the highlight                             |
+  | `Esc`              | Clear the search; a second `Esc` leaves it     |
 - **Status you can trust.** Up, down and 30-day uptime come from gatus. When
   gatus does not answer, the service shows "unknown", never a false green or
   red.
 - **Edit a file, not a UI.** Change `config.json` and the next page load shows
   it. No restart, no database, no accounts.
 - **Plain HTML.** The server renders the whole page; the only JavaScript is the
-  search filter. No client framework, no build step.
+  search launcher. No client framework, no build step.
 - **Fast under load.** Badge fetches run in parallel and are cached in memory
   for 60 seconds by default, so a burst of visitors costs gatus one round of
   requests.
@@ -99,6 +113,7 @@ Reverse proxy, health check and `docker run`:
 
 ```bash
 go test ./...
+deno test web/   # the search matcher's case table
 DOMAIN=example.com UPTIME_HOSTS=uptime.example.com CONFIG_PATH=config.example.json \
   TEMPLATE_PATH=web/template.html go run ./cmd/oko
 ```

@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -53,13 +54,12 @@ type PageData struct {
 
 // SectionView is one rendered group on the page (Home, Cloud, ...).
 type SectionView struct {
-	Name        string
-	Counter     string // "23/24 healthy", or "18/22 healthy · 4 unknown"
-	Uptime      string // "99.95% · 30d" or "—"
-	UptimeClass string // CSS modifier for the section pill: "good"/"ok"/"warn"/"bad"/""
-	AllGood     bool   // every service healthy, none unknown
-	Degraded    bool   // at least one service is down
-	Services    []ServiceView
+	Name     string
+	Counter  string // "23/24 healthy", or "18/22 healthy · 4 unknown"
+	Uptime   string // "99.95% · 30d" or "—"; never colour-coded
+	AllGood  bool   // every service healthy, none unknown
+	Degraded bool   // at least one service is down
+	Services []ServiceView
 }
 
 // ServiceView is one card. Healthy is the user-facing state: unknown is
@@ -81,7 +81,7 @@ type ServiceView struct {
 	Down        bool
 	Unknown     bool
 	Uptime      string // formatted "99.95%" or ""
-	UptimeClass string // CSS modifier for the pill: "good"/"transition"/"warn"/"bad", "neutral" when down, ""
+	UptimeClass string // CSS modifier for the pill: "good"/"warn"/"bad" ("bad" whenever down), ""
 	DetailURL   string // gatus per-endpoint detail page (set when either badge loaded)
 	Endpoint    string
 }
@@ -141,6 +141,19 @@ func NewHandler(c *cache.Cache, cfg *config.Config, templatePath string, logger 
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok"))
+	})
+	// The page's fonts, from the binary. Cached for a year: a new font
+	// version ships under a new file name.
+	mux.HandleFunc("GET /fonts/{name}", func(w http.ResponseWriter, r *http.Request) {
+		name := r.PathValue("name")
+		body, err := fs.ReadFile(web.Fonts, "fonts/"+name)
+		if err != nil || !strings.HasSuffix(name, ".woff2") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "font/woff2")
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		_, _ = w.Write(body)
 	})
 	return mux, nil
 }
@@ -233,13 +246,10 @@ func buildPage(domain string, file config.FileConfig, status map[string]gatus.St
 		} else {
 			sec.Uptime = "—"
 		}
-		// Colour the section pill only when the section is fully healthy
-		// — otherwise the green pill next to a red "N/M healthy" counter
-		// reads as a contradiction. Uptime is the MAX across the section,
-		// so a single 100%-uptime service can mask a down neighbour.
-		if haveUptime && sec.AllGood {
-			sec.UptimeClass = uptimeClass(&maxUptime)
-		}
+		// The section's uptime pill wears no health colour: the counter
+		// beside it is the section's one health state. The uptime is the
+		// MAX across the section, so a 100% service could paint it green
+		// next to a red counter.
 		sections = append(sections, sec)
 	}
 
@@ -281,13 +291,12 @@ func serviceViewFrom(s config.Service, domain string, st gatus.Status) ServiceVi
 	if st.Uptime != nil {
 		sv.Uptime = fmt.Sprintf("%.2f%%", *st.Uptime)
 		sv.UptimeClass = uptimeClass(st.Uptime)
-		// A down card never wears the tier colour: a short outage
-		// leaves the 30-day number green, and a green pill on a red
-		// card reads as a contradiction (the section pill follows the
-		// same rule).
-		if sv.Down {
-			sv.UptimeClass = "neutral"
-		}
+	}
+	// A down card's pill is "down" whatever its 30-day number: a short
+	// outage leaves that number green, and a green pill on a red card
+	// reads as a contradiction.
+	if sv.Down {
+		sv.UptimeClass = "bad"
 	}
 	return sv
 }
@@ -306,18 +315,15 @@ func hostLabel(link string) string {
 
 // uptimeClass maps a 0..100 uptime percentage to a CSS modifier.
 //
-// Four tiers, picked from operator feedback on the dashboard:
+// Three tiers, the page's one health scale (up, degraded, down), drawn in
+// the house success, warning and danger colours:
 //
-//	≥95%   good        solid green
-//	90-95% transition  yellow→green CSS gradient (mixed zone)
-//	80-90% warn        solid amber/yellow
-//	<80%   bad         solid red
+//	≥95%   good  success
+//	80-95% warn  warning
+//	<80%   bad   danger
 //
-// The 90-95% band renders as an actual gradient (yellow on the left,
-// green on the right) instead of a single colour — that's what "mix of
-// yellow and green" means in the visual spec. The class names are the
-// suffixes used in the template's `<span class="pill--X">` and
-// `<a class="service-uptime--X">` so they stay in sync with CSS.
+// The class names are the suffixes of the template's
+// `service-uptime--X`, so they stay in sync with the CSS.
 //
 // nil → "" — caller decides how to render the absence (we just don't
 // emit a class).
@@ -328,8 +334,6 @@ func uptimeClass(pct *float64) string {
 	switch {
 	case *pct >= 95.0:
 		return "good"
-	case *pct >= 90.0:
-		return "transition"
 	case *pct >= 80.0:
 		return "warn"
 	default:

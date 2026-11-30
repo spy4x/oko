@@ -47,3 +47,8 @@ re-encodes the last raw take in under a minute, without recording again. A new r
 - `pointer.js`, `keys.js`: the drawn pointer and the keycaps, from the global `demo-video` skill.
 - `edit.tape`, `nanorc`: the editor shot, as six screenshots; `EDITOR` in `record.ts` gives each its
   time on screen and caption.
+- `social-preview.ts` and `social-preview.html`: the 1280x640 GitHub social preview,
+  `docs/screenshots/social-preview.png`, from the video's first dashboard frame. Rerun it after a
+  new video with
+  `deno run -A --config media/demo/recipe/deno.json media/demo/recipe/social-preview.ts`, then
+  upload the image in the repository's Settings, General, Social preview (GitHub has no API for it).

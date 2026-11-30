@@ -7,7 +7,7 @@ adds what is specific to this repo.
 
 - **Language:** Go 1.25
 - **Runtime deps:** none (pure stdlib: `net/http`, `log/slog`, `html/template`, `context`, `sync`, `os/signal`, `strings`, `regexp`, `strconv`, `time`, `io`, `encoding/json`)
-- **Container:** distroless `static-debian12:nonroot` (~10 MB)
+- **Container:** distroless `static-debian12:nonroot` (the final image is about 11 MB)
 - **CI:** Woodpecker, repository untrusted (no privileged mode, no host
   volumes). Tests on `golang:1.25-alpine`; the image is built with kaniko,
   never through the agent's Docker socket, in a step with no secrets. A

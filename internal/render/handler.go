@@ -81,7 +81,7 @@ type ServiceView struct {
 	Down        bool
 	Unknown     bool
 	Uptime      string // formatted "99.95%" or ""
-	UptimeClass string // CSS modifier for the pill: "good"/"warn"/"bad" ("bad" whenever down), ""
+	UptimeClass string // CSS modifier for the pill: "good"/"warn"/"bad", ""; a down card's pill is always danger (template)
 	DetailURL   string // gatus per-endpoint detail page (set when either badge loaded)
 	Endpoint    string
 }
@@ -291,12 +291,6 @@ func serviceViewFrom(s config.Service, domain string, st gatus.Status) ServiceVi
 	if st.Uptime != nil {
 		sv.Uptime = fmt.Sprintf("%.2f%%", *st.Uptime)
 		sv.UptimeClass = uptimeClass(st.Uptime)
-	}
-	// A down card's pill is "down" whatever its 30-day number: a short
-	// outage leaves that number green, and a green pill on a red card
-	// reads as a contradiction.
-	if sv.Down {
-		sv.UptimeClass = "bad"
 	}
 	return sv
 }

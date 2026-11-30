@@ -599,12 +599,14 @@
           <kbd class="search-kbd" id="searchKbd" aria-hidden="true" hidden>Ctrl K</kbd>
         </div>
         <p class="search-status" id="searchStatus" hidden></p>
+        <p class="search-status search-keys" id="searchIdle" hidden>
+          <kbd>/</kbd> to search · <kbd>Esc</kbd> to clear
+        </p>
         <p class="visually-hidden" id="searchLive" aria-live="polite"></p>
       </div>
 
-      <div id="noResults" class="no-results"></div>
-
       <main>
+        <div id="noResults" class="no-results"></div>
         {{ range .Sections }}
         <section class="section" data-section="{{ .Name }}">
           <div class="section-header">
@@ -679,6 +681,7 @@
         var statusEl = document.getElementById("searchStatus");
         var live = document.getElementById("searchLive");
         var kbdHint = document.getElementById("searchKbd");
+        var idleHint = document.getElementById("searchIdle");
         var noResults = document.getElementById("noResults");
         var main = document.querySelector("main");
         var sections = Array.prototype.slice.call(document.querySelectorAll(".section"));
@@ -691,6 +694,7 @@
 
         kbdHint.textContent = isMac ? "⌘ K" : "Ctrl K";
         kbdHint.hidden = false;
+        idleHint.hidden = false;
 
         var items = cards.map(function (card) {
           var d = card.dataset;
@@ -796,6 +800,7 @@
           setActive(null);
           last = null;
           statusEl.hidden = true;
+          idleHint.hidden = false;
           noResults.classList.remove("visible");
           announce("", 0);
         }
@@ -803,6 +808,7 @@
         function runSearch() {
           var q = search.value.trim();
           if (!q) return restore();
+          idleHint.hidden = true;
           var result = okoSearch.rank(items, q);
           last = result.hits.length ? result : null;
           var shown = new Set();
@@ -922,7 +928,7 @@
           return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
         }
         document.addEventListener("keydown", function (e) {
-          var ctrlK = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k";
+          var ctrlK = (e.ctrlKey || e.metaKey) && !e.altKey && e.code === "KeyK";
           var slash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !inTextField(e.target);
           if (ctrlK || slash) {
             e.preventDefault();

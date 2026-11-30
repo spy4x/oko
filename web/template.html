@@ -97,7 +97,6 @@
         background: var(--canvas);
         color: var(--text);
         min-height: 100vh;
-        padding: 48px 20px 80px;
         line-height: 1.5;
         -webkit-font-smoothing: antialiased;
       }
@@ -110,38 +109,52 @@
 
       a { color: inherit; }
 
-      .page {
-        max-width: 1200px;
+      /* The house dashboard width, shared by the top bar and the content. */
+      .page, .header-inner {
+        max-width: 1024px;
         margin: 0 auto;
+        padding-left: 20px;
+        padding-right: 20px;
       }
 
-      /* Optional HEADER_STRIP_URL iframe: edge to edge, so the negative
-         margins cancel the body padding. */
+      .page { padding-top: 20px; padding-bottom: 80px; }
+
+      /* Optional HEADER_STRIP_URL iframe: edge to edge, above the top bar. */
       .header-strip {
         display: block;
-        width: calc(100% + 40px);
-        margin: -48px -20px 32px;
+        width: 100%;
         border: 0;
       }
 
+      /* A status board's top bar: the brand mark and title, then the page's
+         one control, the search. */
       .header {
-        text-align: center;
-        margin-bottom: 32px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .header-inner {
+        display: flex;
+        align-items: center;
+        gap: 12px 24px;
+        padding-top: 10px;
+        padding-bottom: 10px;
       }
 
       .header-title {
-        display: inline-flex;
+        display: flex;
         align-items: center;
-        gap: 12px;
-        margin: 0 0 8px;
+        gap: 10px;
+        flex: none;
+        min-width: 0;
       }
 
       /* The house mark: a rounded square in the brand hue with one white glyph. */
       .brand-mark {
         flex: none;
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
         background: var(--brand);
         color: #fff;
         display: grid;
@@ -150,11 +163,31 @@
 
       .header h1 {
         margin: 0;
-        font-size: 24px;
+        font-size: 17px;
         font-weight: 500;
-        letter-spacing: -0.015em;
+        letter-spacing: -0.01em;
         line-height: 1.25;
         color: var(--text);
+        overflow-wrap: anywhere;
+      }
+
+      .search-wrap {
+        flex: 1;
+        max-width: 480px;
+        margin-left: auto;
+      }
+
+      .search-field { position: relative; }
+
+      /* Under the top bar: the operator's subtitle, then the search's
+         match count or its key hints. */
+      .page-intro {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px 16px;
+        margin: 0 0 24px;
       }
 
       .header-sub {
@@ -163,26 +196,11 @@
         color: var(--text-muted);
       }
 
-      .search-wrap {
-        max-width: 560px;
-        margin: 0 auto 16px;
-      }
-
-      .search-label {
-        display: block;
-        margin: 0 0 8px 2px;
-        font-size: 13px;
-        font-weight: 500;
-        color: var(--text-muted);
-      }
-
-      .search-field { position: relative; }
-
       /* The shortcut hint inside the field; the script fills in ⌘ on Macs. */
       .search-kbd {
         position: absolute;
         top: 50%;
-        right: 16px;
+        right: 12px;
         transform: translateY(-50%);
         pointer-events: none;
         font-family: var(--font-mono);
@@ -196,8 +214,7 @@
       .search-kbd[hidden] { display: none; }
 
       .search-status {
-        margin: 10px 0 0;
-        text-align: center;
+        margin: 0;
         font-size: 12px;
         color: var(--text-muted);
       }
@@ -237,18 +254,19 @@
 
       .search {
         width: 100%;
-        padding: 14px 72px 14px 46px;
+        /* 44 px on a phone, 40 px from sm. */
+        min-height: 44px;
+        padding: 8px 72px 8px 40px;
         font: 400 15px var(--font);
-        background-color: var(--surface);
+        background-color: var(--canvas);
         border: 1px solid var(--border-control);
         border-radius: var(--radius-control);
-        box-shadow: var(--shadow-raised);
         color: var(--text);
         outline: none;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
         background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23868b96'><path fill-rule='evenodd' d='M9 3a6 6 0 100 12 6 6 0 000-12zM1 9a8 8 0 1114.32 4.906l4.387 4.387-1.414 1.414-4.387-4.387A8 8 0 011 9z' clip-rule='evenodd'/></svg>");
         background-repeat: no-repeat;
-        background-position: 18px center;
+        background-position: 14px center;
         background-size: 16px 16px;
       }
 
@@ -422,26 +440,44 @@
         padding: 0 6px;
       }
 
+      /* The element is the hit area (44 px on a phone, 36 px from sm); the
+         compact pill people see is drawn by ::after behind the text. */
       .service-uptime {
         position: absolute;
-        top: 10px;
-        right: 10px;
+        top: 0;
+        right: 0;
+        min-height: 44px;
         display: inline-flex;
         align-items: center;
         gap: 4px;
+        padding: 0 18px;
         font-size: 11px;
         font-weight: 500;
+        line-height: 1.6;
         color: var(--text-muted);
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: var(--radius-pill);
-        padding: 1px 7px;
         font-variant-numeric: tabular-nums;
         text-decoration: none;
         white-space: nowrap;
+        isolation: isolate;
+        border-radius: var(--radius-control);
+      }
+      .service-uptime::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        left: 10px;
+        right: 10px;
+        top: 50%;
+        height: 20px;
+        transform: translateY(-50%);
+        background: var(--surface);
+        border: 1px var(--pill-line, solid) var(--pill-border, var(--border));
+        border-radius: var(--radius-pill);
         transition: background 0.15s ease;
       }
-      a.service-uptime:hover { background: var(--surface-hover); text-decoration: underline; }
+      a.service-uptime:hover { text-decoration: underline; }
+      a.service-uptime:hover::after { background: var(--surface-hover); }
+      .service-uptime:focus-visible { outline-offset: -2px; }
       span.service-uptime--unknown { cursor: help; }
 
       /* One health scale for the whole page: up (success), degraded
@@ -456,14 +492,19 @@
 
       .pill-healthy, .pill-degraded,
       .service-uptime--good, .service-uptime--warn, .service-uptime--bad {
+        --pill-border: color-mix(in oklab, var(--status) 45%, transparent);
         color: var(--status);
-        border-color: color-mix(in oklab, var(--status) 45%, transparent);
+        border-color: var(--pill-border);
       }
       .pill-unknown, .service-uptime--unknown {
+        --pill-line: dashed;
+        --pill-border: var(--border-strong);
         color: var(--text-muted);
         border-style: dashed;
         border-color: var(--border-strong);
       }
+      /* The card pills draw their border on ::after, not on the hit area. */
+      .service-uptime { border: 0; }
       .pill-healthy::before, .pill-degraded::before, .pill-unknown::before,
       .service-uptime--good::before, .service-uptime--warn::before,
       .service-uptime--bad::before, .service-uptime--unknown::before {
@@ -475,28 +516,32 @@
         mask: var(--mark) center / contain no-repeat;
       }
 
+      /* A 44 px hit area on a phone, 36 px from sm, at the card's foot. */
       .service-product {
         position: absolute;
-        bottom: 12px;
+        bottom: 0;
         left: 14px;
         right: 14px;
+        min-height: 44px;
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 4px;
         font-size: 11px;
         color: var(--text-muted);
-        text-decoration: underline;
-        text-decoration-color: var(--border-control);
+        text-decoration: none;
         text-underline-offset: 2px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        border-radius: var(--radius-control);
       }
 
+      .service-product:focus-visible { outline-offset: -2px; }
+
       .service-product:hover {
-        color: var(--accent);
-        text-decoration-color: var(--accent);
+        color: var(--text);
+        text-decoration: underline;
       }
 
       .service-product svg {
@@ -513,24 +558,33 @@
         font-variant-numeric: tabular-nums;
       }
 
+      /* Links inside a sentence keep an underline at rest, so colour is
+         not the only thing that sets them apart from the text. */
       .footer a {
         color: var(--text);
         text-decoration: underline;
-        text-decoration-color: var(--border-control);
+        text-decoration-color: var(--border-strong);
         text-underline-offset: 2px;
       }
-      .footer a:hover { color: var(--accent); text-decoration-color: var(--accent); }
+      .footer a:hover { text-decoration-color: currentColor; }
 
-      @media (max-width: 640px) {
-        body { padding: 24px 12px 60px; }
-        .header-strip { width: calc(100% + 24px); margin: -24px -12px 24px; }
-        .header h1 { font-size: 20px; }
-        .brand-mark { width: 28px; height: 28px; }
+      /* From sm with a pointer, hit areas shrink to 36 px. */
+      @media (min-width: 640px) {
+        .service-uptime, .service-product { min-height: 36px; }
+        .search { min-height: 40px; }
+      }
+
+      @media (max-width: 639px) {
+        .page, .header-inner { padding-left: 16px; padding-right: 16px; }
+        .page { padding-top: 16px; padding-bottom: 60px; }
+        .header-inner { flex-wrap: wrap; }
+        .search-wrap { flex-basis: 100%; max-width: none; }
         .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-        .service { min-height: 148px; }
+        .service { min-height: 156px; }
         /* Top padding clears the uptime pill: on a narrow card the
-           pill and the centred icon would otherwise overlap. */
-        .service-main { padding: 36px 10px 38px; }
+           pill and the centred icon would otherwise overlap. The bottom
+           clears the product link's hit area. */
+        .service-main { padding: 40px 10px 46px; }
         .service-icon { font-size: 28px; }
         .service-name { font-size: 13px; }
         .service-description { font-size: 11px; }
@@ -554,32 +608,36 @@
             title="Site navigation"
             sandbox="allow-scripts allow-popups allow-top-navigation-by-user-activation allow-popups-to-escape-sandbox"></iframe>
     {{ end }}
-    <div class="page">
-      <header class="header">
+    <header class="header">
+      <div class="header-inner">
         <div class="header-title">
           <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="22" height="22"><path d="M5 16s4-7 11-7 11 7 11 7-4 7-11 7S5 16 5 16z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="16" cy="16" r="3.6" fill="currentColor"/></svg>
+            <svg viewBox="0 0 32 32" width="20" height="20"><path d="M5 16s4-7 11-7 11 7 11 7-4 7-11 7S5 16 5 16z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="16" cy="16" r="3.6" fill="currentColor"/></svg>
           </span>
           <h1>{{ .Title }}</h1>
         </div>
-        <p class="header-sub">{{ .Subtitle }}</p>
-      </header>
-
-      <div class="search-wrap" role="search">
-        <label class="search-label" for="search">Search services</label>
-        <div class="search-field">
-          <input
-            type="search"
-            class="search"
-            id="search"
-            placeholder="Name, alias, product or host…"
-            autocomplete="off"
-            spellcheck="false"
-            enterkeyhint="go"
-            aria-describedby="searchStatus"
-          >
-          <kbd class="search-kbd" id="searchKbd" aria-hidden="true" hidden>Ctrl K</kbd>
+        <div class="search-wrap" role="search">
+          <label class="visually-hidden" for="search">Search services</label>
+          <div class="search-field">
+            <input
+              type="search"
+              class="search"
+              id="search"
+              placeholder="Name, alias, product or host…"
+              autocomplete="off"
+              spellcheck="false"
+              enterkeyhint="go"
+              aria-describedby="searchStatus"
+            >
+            <kbd class="search-kbd" id="searchKbd" aria-hidden="true" hidden>Ctrl K</kbd>
+          </div>
         </div>
+      </div>
+    </header>
+
+    <div class="page">
+      <div class="page-intro">
+        <p class="header-sub">{{ .Subtitle }}</p>
         <p class="search-status" id="searchStatus" hidden></p>
         <p class="search-status search-keys" id="searchIdle" hidden>
           <kbd>/</kbd> to search · <kbd>Esc</kbd> to clear
@@ -623,6 +681,9 @@
                     title="Status unknown: gatus returned no health data for this service">unknown</span>
               {{ end }}
               {{ else if .Down }}
+              {{/* Danger whatever the 30-day number: a short outage leaves
+                   that number green, and a green pill on a red card reads
+                   as a contradiction. */}}
               <a href="{{ .DetailURL | safeURL }}" target="_blank" rel="noopener noreferrer"
                  class="service-uptime service-uptime--bad"
                  title="Down now{{ if .Uptime }}; 30-day uptime {{ .Uptime }}{{ end }}. Open its uptime page">down{{ if .Uptime }} · {{ .Uptime }}{{ end }} ↗</a>

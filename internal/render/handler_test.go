@@ -556,6 +556,28 @@ func TestPage_FollowsSystemColourScheme(t *testing.T) {
 	}
 }
 
+// A status board's top bar holds the brand mark, the title and the page's
+// one control, the search; the content column follows it.
+func TestPage_TopBarHoldsBrandAndSearch(t *testing.T) {
+	body := renderProductionPage(t, `{"servers":[]}`, nil)
+	_, rest, ok := strings.Cut(body, `<header class="header">`)
+	if !ok {
+		t.Fatal("no top bar")
+	}
+	bar, after, ok := strings.Cut(rest, `</header>`)
+	if !ok {
+		t.Fatal("top bar never closes")
+	}
+	for _, want := range []string{`class="brand-mark"`, `<h1>`, `role="search"`, `id="search"`} {
+		if !strings.Contains(bar, want) {
+			t.Errorf("top bar is missing %s", want)
+		}
+	}
+	if !strings.Contains(after, `<main>`) {
+		t.Error("the content column does not follow the top bar")
+	}
+}
+
 func TestBuildPage_SectionDegradedOmitsUptimeColorClass(t *testing.T) {
 	// Section has one healthy service at 100% and one DOWN service.
 	// Section's max uptime is 100% (would be "good" tier) but the

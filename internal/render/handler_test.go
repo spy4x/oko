@@ -1054,7 +1054,7 @@ func TestPage_DownCardMainLinkOpensTheService(t *testing.T) {
 // The matcher is inlined, so the launcher needs no second request.
 func TestPage_InlinesTheMatcher(t *testing.T) {
 	body := renderProductionPage(t, `{"servers":[{"name":"S","services":[{"name":"A","url":"u"}]}]}`, nil)
-	if !strings.Contains(body, "globalThis.okoSearch = (function") {
+	if !strings.Contains(body, "globalThis.okoSearch = (() =>") {
 		t.Errorf("page lacks the inlined matcher")
 	}
 	if strings.Contains(body, `<script src=`) {

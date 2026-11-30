@@ -16,7 +16,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
   -o /out/oko \
   ./cmd/oko
 
-# Runtime stage — distroless for minimal attack surface (~10 MB).
+# Runtime stage — distroless for minimal attack surface (the final image is about 11 MB).
 # `static` variant: no shell, no wget/curl. Healthcheck probes the listening
 # socket via the binary's own `-healthcheck` flag.
 FROM gcr.io/distroless/static-debian12:nonroot

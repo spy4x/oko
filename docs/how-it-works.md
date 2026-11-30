@@ -7,7 +7,7 @@ What oko does, what it deliberately leaves out, and how the code is laid out.
 - **Single binary, no runtime deps.** Pure Go stdlib: `net/http`,
   `log/slog`, `html/template`, `context`, `sync`, `time`.
 - **Server-rendered.** One request → one HTML page. No client-side
-  framework; the only JS is a ~30-line search filter.
+  framework; the only JS is a short search filter.
 - **JSON catalog.** Mount any `config.json` at `/app/config.json`. The
   file is re-read on every request only if its `mtime` has changed
   (mtime-cached). Edit the file → next request picks it up.
@@ -26,7 +26,7 @@ What oko does, what it deliberately leaves out, and how the code is laid out.
 - **`?refresh=1`** bypasses the cache for one request — the next
   request still hits the warm cache, but the forced refetch happens
   synchronously, blocking the caller until done.
-- **Distroless runtime.** ~10 MB image, nonroot, no shell, no
+- **Distroless runtime.** About 11 MB image, nonroot, no shell, no
   package manager. Healthcheck uses the binary's own `-healthcheck`
   flag (TCP probe of its own listening socket).
 

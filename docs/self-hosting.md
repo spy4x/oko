@@ -29,7 +29,7 @@ recipe](https://github.com/spy4x/rostok/tree/main/stacks/oko) for an example.
 The included `Dockerfile` is a multi-stage build:
 
 - `golang:1.25-alpine` — build stage
-- `gcr.io/distroless/static-debian12:nonroot` — runtime (~10 MB)
+- `gcr.io/distroless/static-debian12:nonroot` — runtime (the final image is about 11 MB)
 
 The image's `HEALTHCHECK` uses the binary's own `-healthcheck` flag
 (opens a TCP probe to its own listening socket). distroless-static

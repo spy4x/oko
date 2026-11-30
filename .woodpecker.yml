@@ -8,7 +8,8 @@
 #   check       — every push, PR and tag. Tests + build sanity.
 #   matcher     — every push, PR and tag. The search matcher
 #                 (web/search.js) is JavaScript, so Deno runs its case
-#                 table (web/search.test.js) with no permissions.
+#                 table (web/search.test.js) with no permissions, after
+#                 deno fmt and deno lint on the JavaScript in web/.
 #   image-build — pull requests only. Builds the image with kaniko and
 #                 pushes nothing, with no secrets: proof the Dockerfile
 #                 builds before it is merged.
@@ -75,6 +76,8 @@ steps:
   matcher:
     image: docker.io/denoland/deno:alpine-2.9.7@sha256:8ce780168429c4bf5962652e6cbea3fd45254ae902069e90585fb33f74c56968
     commands:
+      - deno fmt --check web/search.js web/search.test.js
+      - deno lint web/search.js web/search.test.js
       - deno test --no-prompt web/
 
   image-build:

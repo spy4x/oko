@@ -483,14 +483,15 @@
       /* One health scale for the whole page: up (success), degraded
          (warning), down (danger), each with its own mark, never colour
          alone. Unknown is neutral and dashed, never a health colour.
-         The section counter and the card pills share it; the modifiers
-         come from buildPage and uptimeClass() in handler.go. */
-      .pill-healthy, .service-uptime--good { --status: var(--success); --mark: var(--mark-up); }
-      .service-uptime--warn { --status: var(--warning); --mark: var(--mark-degraded); }
-      .pill-degraded, .service-uptime--bad { --status: var(--danger); --mark: var(--mark-down); }
+         The section counter, the section uptime and the card pills share
+         it; the modifiers come from buildPage and uptimeClass() in
+         handler.go. */
+      .pill-healthy, .pill--good, .service-uptime--good { --status: var(--success); --mark: var(--mark-up); }
+      .pill--warn, .service-uptime--warn { --status: var(--warning); --mark: var(--mark-degraded); }
+      .pill-degraded, .pill--bad, .service-uptime--bad { --status: var(--danger); --mark: var(--mark-down); }
       .pill-unknown, .service-uptime--unknown { --mark: var(--mark-unknown); }
 
-      .pill-healthy, .pill-degraded,
+      .pill-healthy, .pill-degraded, .pill--good, .pill--warn, .pill--bad,
       .service-uptime--good, .service-uptime--warn, .service-uptime--bad {
         --pill-border: color-mix(in oklab, var(--status) 45%, transparent);
         color: var(--status);
@@ -506,6 +507,7 @@
       /* The card pills draw their border on ::after, not on the hit area. */
       .service-uptime { border: 0; }
       .pill-healthy::before, .pill-degraded::before, .pill-unknown::before,
+      .pill--good::before, .pill--warn::before, .pill--bad::before,
       .service-uptime--good::before, .service-uptime--warn::before,
       .service-uptime--bad::before, .service-uptime--unknown::before {
         content: "";
@@ -655,8 +657,8 @@
               <span class="pill {{ if .AllGood }}pill-healthy{{ else if .Degraded }}pill-degraded{{ else }}pill-unknown{{ end }}">
                 {{ .Counter }}
               </span>
-              {{/* No health colour: the counter is the section's state. */}}
-              <span class="pill">{{ .Uptime }}</span>
+              {{/* The lowest uptime in the section, coloured like a card's. */}}
+              <span class="pill{{ with .UptimeClass }} pill--{{ . }}{{ end }}">{{ .Uptime }}</span>
             </div>
           </div>
           <ul class="grid">

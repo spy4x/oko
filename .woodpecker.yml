@@ -5,8 +5,8 @@
 # pipeline cannot reach the agent's Docker daemon or the host it runs on.
 #
 # Steps:
-#   check       — every push, PR and tag. Tests + build sanity.
-#   matcher     — every push, PR and tag. The search matcher
+#   check       — pushes to main, PRs and tags. Tests + build sanity.
+#   matcher     — pushes to main, PRs and tags. The search matcher
 #                 (web/search.js) is JavaScript, so Deno runs its case
 #                 table (web/search.test.js) with no permissions, after
 #                 deno fmt and deno lint on the JavaScript in web/.
@@ -57,8 +57,11 @@
 # file order and a failed step skips every later one. One `depends_on`
 # would switch the whole pipeline to parallel steps.
 
+# A push starts a pipeline only on main; a branch is tested by its pull request.
 when:
-  event: [push, pull_request, tag]
+  - event: push
+    branch: main
+  - event: [pull_request, tag]
 
 steps:
   check:

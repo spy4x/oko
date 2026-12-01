@@ -54,12 +54,13 @@ type PageData struct {
 
 // SectionView is one rendered group on the page (Home, Cloud, ...).
 type SectionView struct {
-	Name     string
-	Counter  string // "23/24 healthy", or "18/22 healthy · 4 unknown"
-	Uptime   string // "99.95% · 30d" or "—"; never colour-coded
-	AllGood  bool   // every service healthy, none unknown
-	Degraded bool   // at least one service is down
-	Services []ServiceView
+	Name        string
+	Counter     string // "23/24 healthy", or "18/22 healthy · 4 unknown"
+	Uptime      string // lowest 30-day uptime, "83.33% · 30d", or "—"
+	UptimeClass string // the pill's colour, uptimeClass() of that lowest; "" with no number
+	AllGood     bool   // every service healthy, none unknown
+	Degraded    bool   // at least one service is down
+	Services    []ServiceView
 }
 
 // ServiceView is one card. Healthy is the user-facing state: unknown is
@@ -177,9 +178,10 @@ func fetchStatuses(ctx context.Context, c *cache.Cache, keys []string, force boo
 //
 // Per-section Counter shows "healthy/total", plus the unknown count when
 // there is one: a service gatus gave no answer for is not healthy.
-// Per-section Uptime shows the max 30-day uptime across that section's
-// services with known health and a known number, i.e. the best service,
-// not the worst.
+// Per-section Uptime shows the lowest 30-day uptime across that section's
+// services with known health and a known number: the worst number on the
+// cards below. Its pill is coloured by the same thresholds as a card's
+// (uptimeClass), so the header never reads better than a card in it.
 func buildPage(domain string, file config.FileConfig, status map[string]gatus.Status) PageData {
 	title := file.Title
 	if title == "" {
@@ -196,8 +198,7 @@ func buildPage(domain string, file config.FileConfig, status map[string]gatus.St
 	for _, server := range file.Servers {
 		var sec SectionView
 		healthy, unknown := 0, 0
-		var maxUptime float64
-		haveUptime := false
+		var minUptime *float64
 
 		for _, svc := range server.Services {
 			if svc.Hidden {
@@ -222,11 +223,8 @@ func buildPage(domain string, file config.FileConfig, status map[string]gatus.St
 			// An unknown service's number stays out of the section's
 			// uptime: its own card hides it, so the header must not
 			// show it either.
-			if st.Uptime != nil && !sv.Unknown {
-				if !haveUptime || *st.Uptime > maxUptime {
-					maxUptime = *st.Uptime
-					haveUptime = true
-				}
+			if st.Uptime != nil && !sv.Unknown && (minUptime == nil || *st.Uptime < *minUptime) {
+				minUptime = st.Uptime
 			}
 		}
 
@@ -241,15 +239,12 @@ func buildPage(domain string, file config.FileConfig, status map[string]gatus.St
 			sec.Counter += fmt.Sprintf(" · %d unknown", unknown)
 		}
 		sec.AllGood = healthy == total
-		if haveUptime {
-			sec.Uptime = fmt.Sprintf("%.2f%% · 30d", maxUptime)
+		if minUptime != nil {
+			sec.Uptime = fmt.Sprintf("%.2f%% · 30d", *minUptime)
+			sec.UptimeClass = uptimeClass(minUptime)
 		} else {
 			sec.Uptime = "—"
 		}
-		// The section's uptime pill wears no health colour: the counter
-		// beside it is the section's one health state. The uptime is the
-		// MAX across the section, so a 100% service could paint it green
-		// next to a red counter.
 		sections = append(sections, sec)
 	}
 

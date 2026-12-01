@@ -220,27 +220,31 @@ func TestBuildPage_SectionCounterAndUptime(t *testing.T) {
 	    { "name": "Home", "services": [
 	      { "name": "A", "url": "u1", "endpoint": "home_a", "gatus_host": "uptime-cloud" },
 	      { "name": "B", "url": "u2", "endpoint": "home_b", "gatus_host": "uptime-cloud" },
-	      { "name": "C", "url": "u3", "endpoint": "home_c", "gatus_host": "uptime-cloud" }
+	      { "name": "C", "url": "u3", "endpoint": "home_c", "gatus_host": "uptime-cloud" },
+	      { "name": "D", "url": "u4", "endpoint": "home_d", "gatus_host": "uptime-cloud" }
 	    ]}
 	  ]
 	}`
+	// The section shows its lowest uptime, the worst number on its cards
+	// (issue #24). D has no uptime number, so it does not count.
 	h, _ := newHandlerForTest(t, cfgJSON, func(keys []string) map[string]gatus.Status {
 		healthy := true
 		down := false
 		return map[string]gatus.Status{
 			"uptime-cloud|home_a": {Healthy: &healthy, Uptime: ptrF(99.0)},
 			"uptime-cloud|home_b": {Healthy: &healthy, Uptime: ptrF(95.0)},
-			"uptime-cloud|home_c": {Healthy: &down},
+			"uptime-cloud|home_c": {Healthy: &down, Uptime: ptrF(83.333)},
+			"uptime-cloud|home_d": {Healthy: &healthy},
 		}
 	})
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	body := w.Body.String()
-	if !strings.Contains(body, "2/3 healthy") {
-		t.Errorf("expected counter '2/3 healthy', got body=%s", body)
+	if !strings.Contains(body, "3/4 healthy") {
+		t.Errorf("expected counter '3/4 healthy', got body=%s", body)
 	}
-	if !strings.Contains(body, "99.00% · 30d") {
-		t.Errorf("expected max uptime pill, got body=%s", body)
+	if !strings.Contains(body, "83.33% · 30d") {
+		t.Errorf("expected the lowest uptime in the section pill, got body=%s", body)
 	}
 }
 
@@ -407,8 +411,8 @@ func TestUptimeClass_NilReturnsEmpty(t *testing.T) {
 // richerTemplate mirrors the production template enough to exercise the
 // uptime pill as an <a> with the color modifier class. Mirrors production
 // selectors: .service-uptime.service-uptime--<class> and the section's
-// plain uptime .pill. Also renders the section counter pill so tests can
-// assert on AllGood.
+// uptime .pill.pill--<class>. Also renders the section counter pill so
+// tests can assert on AllGood.
 const richerTemplate = `<!DOCTYPE html>
 <html>
 <body>
@@ -418,7 +422,7 @@ const richerTemplate = `<!DOCTYPE html>
     <span class="pill {{ if .AllGood }}pill-healthy{{ else }}pill-degraded{{ end }}">
       {{ .Counter }}
     </span>
-    <span class="pill">{{ .Uptime }}</span>
+    <span class="pill{{ with .UptimeClass }} pill--{{ . }}{{ end }}">{{ .Uptime }}</span>
   </div>
   <ul>
   {{ range .Services }}
@@ -477,9 +481,10 @@ func TestBuildPage_ServiceUptimeRendersAsLink(t *testing.T) {
 	}
 }
 
-// The counter is the section's one health colour; the uptime pill beside
-// it is plain, so the two never disagree (issue #21).
-func TestPage_SectionUptimePillWearsNoHealthColour(t *testing.T) {
+// The section's uptime pill shows its lowest uptime, coloured by the
+// thresholds a card uses, so it never reads better than a card below it
+// (issue #24).
+func TestPage_SectionUptimePillColouredByLowestUptime(t *testing.T) {
 	healthy := true
 	body := renderProductionPage(t, `{"servers":[{"name":"Home","services":[
 	  {"name":"A","url":"u","endpoint":"home_a","gatus_host":"uptime-cloud"},
@@ -491,11 +496,8 @@ func TestPage_SectionUptimePillWearsNoHealthColour(t *testing.T) {
 	if !strings.Contains(body, `<span class="pill pill-healthy">`) {
 		t.Errorf("expected the healthy counter; body:\n%s", body)
 	}
-	if !strings.Contains(body, `<span class="pill">100.00% · 30d</span>`) {
-		t.Errorf("expected the plain section uptime pill; body:\n%s", body)
-	}
-	if strings.Contains(body, `class="pill pill--`) {
-		t.Errorf("the section uptime pill carries a health colour; body:\n%s", body)
+	if !strings.Contains(body, `<span class="pill pill--warn">92.00% · 30d</span>`) {
+		t.Errorf("expected the section pill at B's 92%% in the warning colour; body:\n%s", body)
 	}
 	if !strings.Contains(cardOf(t, body, "uptime-cloud|home_b"), `service-uptime--warn"`) {
 		t.Errorf("expected the degraded (warn) pill on B at 92%%; body:\n%s", body)
@@ -578,12 +580,10 @@ func TestPage_TopBarHoldsBrandAndSearch(t *testing.T) {
 	}
 }
 
-func TestBuildPage_SectionDegradedOmitsUptimeColorClass(t *testing.T) {
-	// Section has one healthy service at 100% and one DOWN service.
-	// Section's max uptime is 100% (would be "good" tier) but the
-	// counter is "1/2 healthy" with the degraded (red) pill. A green
-	// pill next to a red counter reads contradictory — section pill
-	// must stay colourless in this case.
+func TestBuildPage_DegradedSectionPillShowsDownServiceUptimeInDanger(t *testing.T) {
+	// Section has one healthy service at 100% and one DOWN service at
+	// 50%. The section pill shows the 50% in the danger colour, never a
+	// green 100% beside the red counter (issue #24).
 	cfgJSON := `{
 	  "servers": [{ "name": "Home", "services": [
 	    { "name": "A", "url": "u", "endpoint": "home_a", "gatus_host": "uptime-cloud" },
@@ -603,11 +603,8 @@ func TestBuildPage_SectionDegradedOmitsUptimeColorClass(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	body := w.Body.String()
-	if strings.Contains(body, "pill--good") {
-		t.Errorf("expected section pill NOT to use --good when section is degraded; body:\n%s", body)
-	}
-	if strings.Contains(body, "pill--fair") || strings.Contains(body, "pill--warn") || strings.Contains(body, "pill--bad") {
-		t.Errorf("expected section pill to have NO colour class when degraded; body:\n%s", body)
+	if !strings.Contains(body, `<span class="pill pill--bad">50.00% · 30d</span>`) {
+		t.Errorf("expected the section pill at 50%% in the danger colour; body:\n%s", body)
 	}
 	if !strings.Contains(body, "1/2 healthy") {
 		t.Errorf("expected 1/2 healthy counter; body:\n%s", body)

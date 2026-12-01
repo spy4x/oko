@@ -33,7 +33,7 @@ const minimalTemplate = `<!DOCTYPE html>
   <ul>
   {{ range .Services }}
     <li class="service{{ if .Down }} service--down{{ end }}" data-endpoint="{{ .Endpoint }}">
-      <a href="{{ .URL | safeURL }}">{{ .Icon }} {{ .Name }}</a>
+      <a href="{{ .URL }}">{{ .Icon }} {{ .Name }}</a>
       <p>{{ .Description }}</p>
       <span class="uptime">{{ .Uptime }}</span>
     </li>
@@ -423,9 +423,9 @@ const richerTemplate = `<!DOCTYPE html>
   <ul>
   {{ range .Services }}
     <li data-endpoint="{{ .Endpoint }}">
-      <a href="{{ .URL | safeURL }}" class="service-main">{{ .Name }}</a>
+      <a href="{{ .URL }}" class="service-main">{{ .Name }}</a>
       {{ if .Uptime }}
-      <a href="{{ .DetailURL | safeURL }}" target="_blank" rel="noopener noreferrer"
+      <a href="{{ .DetailURL }}" target="_blank" rel="noopener noreferrer"
          class="service-uptime service-uptime--{{ .UptimeClass }}"
          title="30-day uptime">{{ .Uptime }} ↗</a>
       {{ end }}
@@ -1142,5 +1142,19 @@ func TestHostLabel(t *testing.T) {
 		if got := hostLabel(in); got != want {
 			t.Errorf("hostLabel(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// The page lets html/template filter link schemes: a javascript: URL in
+// the catalog renders as an inert link, never a live one (issue #23).
+func TestPage_JavascriptURLInCatalogIsNeutralised(t *testing.T) {
+	body := renderProductionPage(t, `{"servers":[{"name":"S","services":[
+	  {"name":"Evil","url":"javascript:alert(1)","product":"P","product_url":"JavaScript:alert(2)"}
+	]}]}`, nil)
+	if strings.Contains(strings.ToLower(body), `href="javascript:`) {
+		t.Errorf("javascript: URL reached an href; body:\n%s", body)
+	}
+	if strings.Count(body, `href="#ZgotmplZ"`) != 2 {
+		t.Errorf("expected both links replaced by html/template's inert #ZgotmplZ")
 	}
 }

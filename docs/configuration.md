@@ -65,6 +65,11 @@ searchable.
 is replaced at render time with the `DOMAIN` env var. No other env
 vars are interpolated.
 
+**Link schemes**: `url` and `product_url` may be `http`, `https`,
+`mailto` or a relative path. Any other scheme (`javascript:`, `ftp:`,
+`ssh:`, an app link such as `obsidian://`) renders as a link that does
+nothing.
+
 **Render order** matches JSON array order, both for servers and for
 services within a server. Empty server groups are skipped.
 

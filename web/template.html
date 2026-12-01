@@ -666,14 +666,14 @@
                 data-host="{{ .Host }}" data-description="{{ .Description }}" data-server="{{ .Server }}">
               {{/* The main link always opens the service, down or not; the
                    uptime pill is the way to the uptime page. */}}
-              <a href="{{ .URL | safeURL }}" target="_blank" rel="noopener" class="service-main"{{ if .Down }} title="Down: opens the service anyway"{{ end }}>
+              <a href="{{ .URL }}" target="_blank" rel="noopener" class="service-main"{{ if .Down }} title="Down: opens the service anyway"{{ end }}>
                 <div class="service-icon">{{ .Icon }}</div>
                 <div class="service-name" title="{{ .Name }}">{{ .Name }}</div>
                 <p class="service-description">{{ .Description }}</p>
               </a>
               {{ if .Unknown }}
               {{ if .DetailURL }}
-              <a href="{{ .DetailURL | safeURL }}" target="_blank" rel="noopener noreferrer"
+              <a href="{{ .DetailURL }}" target="_blank" rel="noopener noreferrer"
                  class="service-uptime service-uptime--unknown"
                  title="Status unknown: gatus returned no health data for this service. Open its uptime page">unknown ↗</a>
               {{ else }}
@@ -684,16 +684,16 @@
               {{/* Danger whatever the 30-day number: a short outage leaves
                    that number green, and a green pill on a red card reads
                    as a contradiction. */}}
-              <a href="{{ .DetailURL | safeURL }}" target="_blank" rel="noopener noreferrer"
+              <a href="{{ .DetailURL }}" target="_blank" rel="noopener noreferrer"
                  class="service-uptime service-uptime--bad"
                  title="Down now{{ if .Uptime }}; 30-day uptime {{ .Uptime }}{{ end }}. Open its uptime page">down{{ if .Uptime }} · {{ .Uptime }}{{ end }} ↗</a>
               {{ else if .Uptime }}
-              <a href="{{ .DetailURL | safeURL }}" target="_blank" rel="noopener noreferrer"
+              <a href="{{ .DetailURL }}" target="_blank" rel="noopener noreferrer"
                  class="service-uptime service-uptime--{{ .UptimeClass }}"
                  title="30-day uptime">{{ .Uptime }} ↗</a>
               {{ end }}
               {{ if .ProductURL }}
-              <a href="{{ .ProductURL | safeURL }}" target="_blank" rel="noopener noreferrer" class="service-product" title="{{ .Product }}">
+              <a href="{{ .ProductURL }}" target="_blank" rel="noopener noreferrer" class="service-product" title="{{ .Product }}">
                 {{ or .Product .ProductURL }}
                 <svg viewBox="0 0 16 16" width="9" height="9" aria-hidden="true">
                   <path fill="currentColor" d="M10 1v2h2.3L7.7 7.6l1.4 1.4L13.7 4.4V7h2V1h-5.7zM3 3v10h10V8h-2v3H5V5h3V3H3z"/>
@@ -709,7 +709,7 @@
 
       <footer class="footer">
         Generated {{ .GeneratedAt }} ·
-        {{ if .UptimeURL }}<a href="{{ .UptimeURL | safeURL }}" target="_blank" rel="noopener">uptime</a> ·{{ end }}
+        {{ if .UptimeURL }}<a href="{{ .UptimeURL }}" target="_blank" rel="noopener">uptime</a> ·{{ end }}
         <a href="?refresh=1">refresh</a>
         {{ if .PoweredBy }}· Powered by <a href="https://github.com/spy4x/oko" target="_blank" rel="noopener">oko</a>{{ end }}
       </footer>

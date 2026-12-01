@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -378,9 +379,9 @@ func TestUptimeClass_Thresholds(t *testing.T) {
 		{"exact 100", 100.0, "good"},
 		{"just under 100", 99.99, "good"},
 		{"at 95.0 boundary", 95.0, "good"},
-		{"just under 95.0", 94.99, "transition"},
-		{"mid transition", 92.5, "transition"},
-		{"at 90.0 boundary", 90.0, "transition"},
+		{"just under 95.0", 94.99, "warn"},
+		{"the former lime band", 92.5, "warn"},
+		{"at 90.0", 90.0, "warn"},
 		{"just under 90.0", 89.99, "warn"},
 		{"mid warn", 85.0, "warn"},
 		{"at 80.0 boundary", 80.0, "warn"},
@@ -405,8 +406,9 @@ func TestUptimeClass_NilReturnsEmpty(t *testing.T) {
 
 // richerTemplate mirrors the production template enough to exercise the
 // uptime pill as an <a> with the color modifier class. Mirrors production
-// selectors: .service-uptime.service-uptime--<class> and .pill.pill--<class>.
-// Also renders the section counter pill so tests can assert on AllGood.
+// selectors: .service-uptime.service-uptime--<class> and the section's
+// plain uptime .pill. Also renders the section counter pill so tests can
+// assert on AllGood.
 const richerTemplate = `<!DOCTYPE html>
 <html>
 <body>
@@ -416,11 +418,7 @@ const richerTemplate = `<!DOCTYPE html>
     <span class="pill {{ if .AllGood }}pill-healthy{{ else }}pill-degraded{{ end }}">
       {{ .Counter }}
     </span>
-    {{ if .UptimeClass }}
-    <span class="pill pill--{{ .UptimeClass }}">{{ .Uptime }}</span>
-    {{ else }}
     <span class="pill">{{ .Uptime }}</span>
-    {{ end }}
   </div>
   <ul>
   {{ range .Services }}
@@ -479,33 +477,104 @@ func TestBuildPage_ServiceUptimeRendersAsLink(t *testing.T) {
 	}
 }
 
-func TestBuildPage_SectionUptimeColorClass(t *testing.T) {
-	cfgJSON := `{
-	  "servers": [{ "name": "Home", "services": [
-	    { "name": "A", "url": "u", "endpoint": "home_a", "gatus_host": "uptime-cloud" },
-	    { "name": "B", "url": "u", "endpoint": "home_b", "gatus_host": "uptime-cloud" }
-	  ]}]
-	}`
-	h, _ := newHandlerForTestWithTemplate(t, cfgJSON, richerTemplate, func(keys []string) map[string]gatus.Status {
-		healthy := true
-		// A is 100% (good), B is 92% (transition tier). Section pill
-		// shows the max — 100% — so it expects --good.
-		return map[string]gatus.Status{
-			"uptime-cloud|home_a": {Healthy: &healthy, Uptime: ptrF(100.0)},
-			"uptime-cloud|home_b": {Healthy: &healthy, Uptime: ptrF(92.0)},
-		}
+// The counter is the section's one health colour; the uptime pill beside
+// it is plain, so the two never disagree (issue #21).
+func TestPage_SectionUptimePillWearsNoHealthColour(t *testing.T) {
+	healthy := true
+	body := renderProductionPage(t, `{"servers":[{"name":"Home","services":[
+	  {"name":"A","url":"u","endpoint":"home_a","gatus_host":"uptime-cloud"},
+	  {"name":"B","url":"u","endpoint":"home_b","gatus_host":"uptime-cloud"}
+	]}]}`, map[string]gatus.Status{
+		"uptime-cloud|home_a": {Healthy: &healthy, Uptime: ptrF(100.0), DetailURL: "https://g/a"},
+		"uptime-cloud|home_b": {Healthy: &healthy, Uptime: ptrF(92.0), DetailURL: "https://g/b"},
 	})
+	if !strings.Contains(body, `<span class="pill pill-healthy">`) {
+		t.Errorf("expected the healthy counter; body:\n%s", body)
+	}
+	if !strings.Contains(body, `<span class="pill">100.00% · 30d</span>`) {
+		t.Errorf("expected the plain section uptime pill; body:\n%s", body)
+	}
+	if strings.Contains(body, `class="pill pill--`) {
+		t.Errorf("the section uptime pill carries a health colour; body:\n%s", body)
+	}
+	if !strings.Contains(cardOf(t, body, "uptime-cloud|home_b"), `service-uptime--warn"`) {
+		t.Errorf("expected the degraded (warn) pill on B at 92%%; body:\n%s", body)
+	}
+}
+
+// Fonts come from oko itself, so the page asks no other host (issue #21).
+func TestFonts_ServedFromTheBinary(t *testing.T) {
+	h, _ := newHandlerForTest(t, `{"servers":[]}`, nil)
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
-	body := w.Body.String()
-	if !strings.Contains(body, `class="pill pill--good"`) {
-		t.Errorf("expected section pill--good (max 100%%); body:\n%s", body)
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/fonts/geist-sans-latin-cyrillic.var.woff2", nil))
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "font/woff2" || w.Body.Len() < 1000 {
+		t.Fatalf("font: status %d, type %q, %d bytes", w.Code, w.Header().Get("Content-Type"), w.Body.Len())
 	}
-	if !strings.Contains(body, `class="service-uptime service-uptime--good"`) {
-		t.Errorf("expected service-uptime--good on A; body:\n%s", body)
+	for _, path := range []string{"/fonts/OFL.txt", "/fonts/missing.woff2", "/fonts/..%2fembed.go"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != http.StatusNotFound {
+			t.Errorf("GET %s = %d, want 404", path, w.Code)
+		}
 	}
-	if !strings.Contains(body, `class="service-uptime service-uptime--transition"`) {
-		t.Errorf("expected service-uptime--transition on B (92%%); body:\n%s", body)
+}
+
+// Nothing the page loads (styles, fonts, scripts, icons) comes from
+// another host; links a person clicks may (issue #21).
+func TestPage_LoadsNothingFromAnotherHost(t *testing.T) {
+	body := renderProductionPage(t, `{"servers":[{"name":"S","services":[
+	  {"name":"A","url":"https://a.example.com","product_url":"https://p.example.com"}
+	]}]}`, nil)
+	for _, re := range []*regexp.Regexp{
+		regexp.MustCompile(`<link[^>]*href="(https?:)?//`),
+		regexp.MustCompile(`<(script|img|iframe)[^>]*src="(https?:)?//`),
+		regexp.MustCompile(`url\(["']?(https?:)?//`),
+		regexp.MustCompile(`@import`),
+	} {
+		if m := re.FindString(body); m != "" {
+			t.Errorf("page loads from another host: %q", m)
+		}
+	}
+	for _, want := range []string{`href="/fonts/geist-sans-latin-cyrillic.var.woff2"`, `url("/fonts/geist-mono-latin-cyrillic.var.woff2")`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing self-hosted font %s", want)
+		}
+	}
+}
+
+// The page follows the system's light or dark setting (issue #21).
+func TestPage_FollowsSystemColourScheme(t *testing.T) {
+	body := renderProductionPage(t, `{"servers":[]}`, nil)
+	for _, want := range []string{
+		`<meta name="theme-color" content="#f3f4f6" media="(prefers-color-scheme: light)">`,
+		`<meta name="theme-color" content="#08090c" media="(prefers-color-scheme: dark)">`,
+		`@media (prefers-color-scheme: dark) {`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}
+
+// A status board's top bar holds the brand mark, the title and the page's
+// one control, the search; the content column follows it.
+func TestPage_TopBarHoldsBrandAndSearch(t *testing.T) {
+	body := renderProductionPage(t, `{"servers":[]}`, nil)
+	_, rest, ok := strings.Cut(body, `<header class="header">`)
+	if !ok {
+		t.Fatal("no top bar")
+	}
+	bar, after, ok := strings.Cut(rest, `</header>`)
+	if !ok {
+		t.Fatal("top bar never closes")
+	}
+	for _, want := range []string{`class="brand-mark"`, `<h1>`, `role="search"`, `id="search"`} {
+		if !strings.Contains(bar, want) {
+			t.Errorf("top bar is missing %s", want)
+		}
+	}
+	if !strings.Contains(after, `<main>`) {
+		t.Error("the content column does not follow the top bar")
 	}
 }
 
@@ -821,7 +890,8 @@ func TestPage_SectionWhoseBadgesFailToLoadReadsUnknown(t *testing.T) {
 }
 
 // A down service whose 30-day uptime is still high must not show the
-// green uptime pill on its red card (issue #19).
+// green uptime pill on its red card (issue #19): its pill says "down"
+// in the danger colour, with the number beside it (issue #21).
 func TestPage_DownCardShowsNoGreenUptimePill(t *testing.T) {
 	down := false
 	uptime := 99.8
@@ -831,8 +901,8 @@ func TestPage_DownCardShowsNoGreenUptimePill(t *testing.T) {
 		"uptime-cloud|d": {Healthy: &down, Uptime: &uptime, DetailURL: "https://uptime-cloud.example.com/endpoints/d"},
 	})
 	card := cardOf(t, body, "uptime-cloud|d")
-	if !strings.Contains(card, `class="service-uptime service-uptime--neutral"`) || !strings.Contains(card, "99.80% ↗") {
-		t.Errorf("down card should show its number in the neutral pill; got:\n%s", card)
+	if !strings.Contains(card, `class="service-uptime service-uptime--bad"`) || !strings.Contains(card, "down · 99.80% ↗") {
+		t.Errorf("down card should say down in the danger pill; got:\n%s", card)
 	}
 	if strings.Contains(card, "service-uptime--good") {
 		t.Errorf("down card carries the green uptime pill; got:\n%s", card)

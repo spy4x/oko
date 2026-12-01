@@ -1155,3 +1155,29 @@ func TestPage_JavascriptURLInCatalogIsNeutralised(t *testing.T) {
 		t.Errorf("expected both links replaced by html/template's inert #ZgotmplZ")
 	}
 }
+
+func TestBuildPage_DegradedSectionPillIsBadEvenAtHighUptime(t *testing.T) {
+	// A service that is down now but kept 98% over 30 days: the section
+	// pill must not read green or yellow beside the red "1/2 healthy"
+	// counter, so a degraded section's pill is always the danger colour.
+	cfgJSON := `{
+	  "servers": [{ "name": "Home", "services": [
+	    { "name": "A", "url": "u", "endpoint": "home_a", "gatus_host": "uptime-cloud" },
+	    { "name": "B", "url": "u", "endpoint": "home_b", "gatus_host": "uptime-cloud" }
+	  ]}]
+	}`
+	h, _ := newHandlerForTestWithTemplate(t, cfgJSON, richerTemplate, func(keys []string) map[string]gatus.Status {
+		healthy := true
+		down := false
+		return map[string]gatus.Status{
+			"uptime-cloud|home_a": {Healthy: &healthy, Uptime: ptrF(100.0)},
+			"uptime-cloud|home_b": {Healthy: &down, Uptime: ptrF(98.0)},
+		}
+	})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	body := w.Body.String()
+	if !strings.Contains(body, `<span class="pill pill--bad">98.00% · 30d</span>`) {
+		t.Errorf("expected the degraded section pill in the danger colour; body:\n%s", body)
+	}
+}

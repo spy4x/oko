@@ -181,7 +181,8 @@ func fetchStatuses(ctx context.Context, c *cache.Cache, keys []string, force boo
 // Per-section Uptime shows the lowest 30-day uptime across that section's
 // services with known health and a known number: the worst number on the
 // cards below. Its pill is coloured by the same thresholds as a card's
-// (uptimeClass), so the header never reads better than a card in it.
+// (uptimeClass), so the header never reads better than a card in it, and
+// it is "bad" whenever a service in the section is down.
 func buildPage(domain string, file config.FileConfig, status map[string]gatus.Status) PageData {
 	title := file.Title
 	if title == "" {
@@ -242,6 +243,11 @@ func buildPage(domain string, file config.FileConfig, status map[string]gatus.St
 		if minUptime != nil {
 			sec.Uptime = fmt.Sprintf("%.2f%% · 30d", *minUptime)
 			sec.UptimeClass = uptimeClass(minUptime)
+			// A service that is down now makes the section bad, whatever
+			// its 30-day number, so the pill agrees with the red counter.
+			if sec.Degraded {
+				sec.UptimeClass = "bad"
+			}
 		} else {
 			sec.Uptime = "—"
 		}

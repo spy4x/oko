@@ -57,8 +57,11 @@
 # file order and a failed step skips every later one. One `depends_on`
 # would switch the whole pipeline to parallel steps.
 
+# A branch push runs only its pull request's pipeline; push runs on main test each merge.
 when:
-  event: [push, pull_request, tag]
+  - event: push
+    branch: main
+  - event: [pull_request, tag]
 
 steps:
   check:

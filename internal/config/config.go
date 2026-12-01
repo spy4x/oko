@@ -64,8 +64,9 @@ type Server struct {
 
 // Service is one card on the page.
 //
-// URL is rendered as-is; if it contains "${DOMAIN}", that token is
-// replaced with cfg.Domain at render time. Other env-var interpolation
+// URL is rendered through html/template's URL filter, so only http(s),
+// mailto and relative links stay live; if it contains "${DOMAIN}", that
+// token is replaced with cfg.Domain at render time. Other env-var interpolation
 // is NOT supported — keep the URL literal.
 //
 // Endpoint is the gatus endpoint key. GatusHost is the short name of

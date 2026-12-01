@@ -324,3 +324,26 @@ func TestNewClient_HostMapping(t *testing.T) {
 		t.Errorf("got %q", c.hosts["uptime-home"])
 	}
 }
+
+// A key with `?` or `#` must still link to its own Gatus page, escaped
+// the way the badge request escapes it (issue #23).
+func TestFetchAll_DetailURLEscapesTheEndpoint(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`<svg><path fill="#40cc11"/></svg>`))
+	}))
+	defer srv.Close()
+	host := strings.TrimPrefix(srv.URL, "https://")
+	short := host[:strings.Index(host, ".")]
+	c := NewClient([]string{host}, 2*time.Second)
+	c.SetHTTPClient(srv.Client())
+
+	key := short + "|home_a?b#c"
+	out, err := c.FetchAll(t.Context(), []string{key})
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	want := "https://" + host + "/endpoints/home_a%3Fb%23c"
+	if got := out[key].DetailURL; got != want {
+		t.Errorf("detail URL %q, want %q", got, want)
+	}
+}

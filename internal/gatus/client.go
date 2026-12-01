@@ -203,7 +203,7 @@ func (c *Client) fetchOne(ctx context.Context, host, endpoint string) (Status, b
 	return Status{
 		Healthy:   health,
 		Uptime:    uptime,
-		DetailURL: fmt.Sprintf("https://%s/endpoints/%s", fqdn, endpoint),
+		DetailURL: fmt.Sprintf("https://%s/endpoints/%s", fqdn, url.PathEscape(endpoint)),
 	}, true
 }
 

@@ -338,10 +338,6 @@ func uptimeClass(pct *float64) string {
 // funcMap exposes helpers to the template.
 func funcMap() template.FuncMap {
 	return template.FuncMap{
-		// safeURL marks a string as already-safe for href/src. Used for
-		// product URLs and service URLs which we construct ourselves
-		// from the static catalog — never from request input.
-		"safeURL": func(s string) template.URL { return template.URL(s) },
 		// searchJS is the launcher's matcher, embedded from web/search.js:
 		// a file of this repository, never catalog data.
 		"searchJS": func() template.JS { return template.JS(web.SearchJS) },

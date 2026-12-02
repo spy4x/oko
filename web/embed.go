@@ -17,7 +17,7 @@ var SearchJS string
 //
 // Source: the npm package geist@1.7.2 (dist/fonts/Geist-Variable.woff2 and
 // GeistMono-Variable.woff2), cut to Latin and Cyrillic with fontTools 4.60.1;
-// the same files spy4x/financy serves (libs/ui/brand.css has the recipe).
+// the same files spy4x/pursekin serves (libs/ui/brand.css has the recipe).
 // Licence: SIL Open Font License 1.1, in fonts/OFL.txt.
 //
 //go:embed fonts/*.woff2 fonts/OFL.txt

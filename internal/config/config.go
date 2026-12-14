@@ -156,13 +156,23 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	// #51: both were read with envInt, so 0 or a negative value reached
+	// time.NewTicker (a panic on boot) and left every service unknown.
+	uptimeTimeout, err := positiveInt("UPTIME_TIMEOUT_SECS", 5)
+	if err != nil {
+		return Config{}, err
+	}
+	cacheTTL, err := positiveInt("CACHE_TTL_SECS", 60)
+	if err != nil {
+		return Config{}, err
+	}
 
 	return Config{
 		Port:              port,
 		Domain:            domain,
 		UptimeHosts:       hosts,
-		UptimeTimeout:     time.Duration(envInt("UPTIME_TIMEOUT_SECS", 5)) * time.Second,
-		CacheTTL:          time.Duration(envInt("CACHE_TTL_SECS", 60)) * time.Second,
+		UptimeTimeout:     time.Duration(uptimeTimeout) * time.Second,
+		CacheTTL:          time.Duration(cacheTTL) * time.Second,
 		ConfigPath:        envOr("CONFIG_PATH", "/app/config.json"),
 		filePath:          envOr("CONFIG_PATH", "/app/config.json"),
 		PoweredBy:         envBool("POWERED_BY"),

@@ -226,3 +226,44 @@ func TestCache_EmptyResultIsCached(t *testing.T) {
 }
 
 func ptrBool(b bool) *bool { return &b }
+
+// #51: ?refresh=1 fell back to Get, which refetched from Gatus when the
+// snapshot had expired, so one failed refresh hit Gatus twice. Stale must
+// hand back the last snapshot without calling the fetcher.
+func TestCache_StaleReturnsTheLastSnapshotWithoutFetching(t *testing.T) {
+	var hits int32
+	data := map[string]gatus.Status{"uptime-cloud|home_a": {Healthy: ptrBool(true)}}
+	c := New(time.Minute, func(_ context.Context, _ []string) (map[string]gatus.Status, error) {
+		atomic.AddInt32(&hits, 1)
+		return data, nil
+	})
+	defer c.Stop()
+	c.store([]string{"uptime-cloud|home_a"}, data)
+	c.mu.Lock()
+	c.expiry = time.Now().Add(-time.Second) // expired, like a failed refresh
+	c.mu.Unlock()
+
+	got, ok := c.Stale([]string{"uptime-cloud|home_a"})
+	if !ok {
+		t.Fatal("Stale reported no snapshot for the keys it holds")
+	}
+	if len(got) != 1 {
+		t.Errorf("got %d entries, want 1", len(got))
+	}
+	if n := atomic.LoadInt32(&hits); n != 0 {
+		t.Errorf("fetcher called %d times, want 0", n)
+	}
+}
+
+func TestCache_StaleRejectsOtherKeys(t *testing.T) {
+	c := New(time.Minute, func(_ context.Context, _ []string) (map[string]gatus.Status, error) {
+		t.Fatal("fetcher should not be called")
+		return nil, nil
+	})
+	defer c.Stop()
+	c.store([]string{"a"}, map[string]gatus.Status{"a": {}})
+
+	if _, ok := c.Stale([]string{"b"}); ok {
+		t.Fatal("Stale answered for keys the snapshot was not fetched for")
+	}
+}

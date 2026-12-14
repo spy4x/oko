@@ -96,9 +96,10 @@ func run(logger *slog.Logger) error {
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		// Render is bounded by the cache fetch (UPTIME_TIMEOUT_SECS × 2
-		// endpoints per service, parallel). 15s leaves headroom for cold
-		// cache + slow gatus without holding stale connections.
-		WriteTimeout: 15 * time.Second,
+		// endpoints per service, parallel). A 15s floor leaves headroom for
+		// cold cache + slow gatus without holding stale connections, and a
+		// larger UPTIME_TIMEOUT_SECS raises the bound with it (#51).
+		WriteTimeout: writeTimeout(cfg),
 		IdleTimeout:  60 * time.Second,
 	}
 
@@ -136,4 +137,15 @@ func run(logger *slog.Logger) error {
 		logger.Warn("graceful shutdown failed", slog.Any("err", err))
 	}
 	return nil
+}
+
+// writeTimeout bounds a request by the work a cold render does: two Gatus
+// endpoints per service, each bounded by UptimeTimeout. The 15s floor keeps
+// the default 5s setting at its old headroom.
+func writeTimeout(cfg config.Config) time.Duration {
+	d := 2 * cfg.UptimeTimeout
+	if d < 15*time.Second {
+		return 15 * time.Second
+	}
+	return d
 }

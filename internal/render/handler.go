@@ -115,10 +115,13 @@ func NewHandler(c *cache.Cache, cfg *config.Config, templatePath string, logger 
 			return
 		}
 
-		status, err := fetchStatuses(r.Context(), c, file.EndpointKeys(), r.URL.Query().Get("refresh") == "1")
+		force := r.URL.Query().Get("refresh") == "1"
+		status, err := fetchStatuses(r.Context(), c, file.EndpointKeys(), force)
 		if err != nil {
 			logger.Warn("gatus fetch failed; rendering with empty status", slog.Any("err", err))
-			status = map[string]gatus.Status{}
+			if status == nil {
+				status = map[string]gatus.Status{}
+			}
 		}
 
 		data := buildPage(cfg.Domain, file, status)
@@ -137,7 +140,13 @@ func NewHandler(c *cache.Cache, cfg *config.Config, templatePath string, logger 
 		}
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "public, max-age=30")
+		if force {
+			// ?refresh=1 asks for a fresh answer: a shared cache must not
+			// keep the stale page it just replaced (#51).
+			w.Header().Set("Cache-Control", "no-store")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=30")
+		}
 		_, _ = w.Write(buf.Bytes())
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -163,10 +172,13 @@ func NewHandler(c *cache.Cache, cfg *config.Config, templatePath string, logger 
 func fetchStatuses(ctx context.Context, c *cache.Cache, keys []string, force bool) (map[string]gatus.Status, error) {
 	if force {
 		if err := c.Refresh(ctx, keys); err != nil {
-			// Fall back to whatever's in the cache — better stale than nothing.
-			return c.Get(ctx, keys)
+			// Better stale than nothing, and a stale read, not a second
+			// fan-out: Get would fetch again while this refresh is failing.
+			if stale, ok := c.Stale(keys); ok {
+				return stale, err
+			}
+			return nil, err
 		}
-		return c.Get(ctx, keys)
 	}
 	return c.Get(ctx, keys)
 }

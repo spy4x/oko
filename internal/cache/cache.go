@@ -99,6 +99,23 @@ func (c *Cache) Refresh(ctx context.Context, keys []string) error {
 	return nil
 }
 
+// Stale returns the last snapshot for keys without fetching, expired or not,
+// and reports whether it held one. A failed ?refresh=1 uses it: the fallback
+// must not start a second Gatus fan-out.
+func (c *Cache) Stale(keys []string) (map[string]gatus.Status, bool) {
+	keys = sortedCopy(keys)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.data == nil || !slices.Equal(keys, c.keys) {
+		return nil, false
+	}
+	out := make(map[string]gatus.Status, len(c.data))
+	for k, v := range c.data {
+		out[k] = v
+	}
+	return out, true
+}
+
 // Stop terminates the background refresh loop. Idempotent.
 func (c *Cache) Stop() {
 	c.once.Do(func() { close(c.stop) })

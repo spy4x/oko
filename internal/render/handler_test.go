@@ -2,6 +2,7 @@ package render
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -1179,5 +1180,62 @@ func TestBuildPage_DegradedSectionPillIsBadEvenAtHighUptime(t *testing.T) {
 	body := w.Body.String()
 	if !strings.Contains(body, `<span class="pill pill--bad">98.00% · 30d</span>`) {
 		t.Errorf("expected the degraded section pill in the danger colour; body:\n%s", body)
+	}
+}
+
+// #51: a failed ?refresh=1 served the stale page but fetched Gatus a second
+// time through Get, and told the browser it could cache that page.
+func TestHandler_RefreshFailureServesStaleWithoutSecondFetch(t *testing.T) {
+	cfgJSON := `{
+	  "servers": [
+	    { "name": "Home", "services": [
+	      { "name": "Auth", "url": "https://auth.${DOMAIN}",
+	        "endpoint": "home_authelia", "gatus_host": "uptime-cloud" }
+	    ]}
+	  ]
+	}`
+	templatePath := writeTemplate(t, minimalTemplate)
+	cfg, _ := writeConfig(t, cfgJSON)
+
+	var hits int
+	healthy := true
+	c := cache.New(time.Millisecond, func(_ context.Context, _ []string) (map[string]gatus.Status, error) {
+		hits++
+		if hits > 1 {
+			return nil, errors.New("gatus is down")
+		}
+		return map[string]gatus.Status{"uptime-cloud|home_authelia": {Healthy: &healthy}}, nil
+	})
+	t.Cleanup(c.Stop)
+
+	h, err := NewHandler(c, cfg, templatePath, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatalf("NewHandler: %v", err)
+	}
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	if w.Code != 200 {
+		t.Fatalf("first request status=%d", w.Code)
+	}
+	// Stop the ticker first, so only the requests below fetch, then let the
+	// snapshot expire.
+	c.Stop()
+	time.Sleep(5 * time.Millisecond)
+	before := hits
+
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/?refresh=1", nil))
+	if w.Code != 200 {
+		t.Fatalf("refresh status=%d", w.Code)
+	}
+	if got := hits - before; got != 1 {
+		t.Fatalf("fetcher called %d times for one failed refresh, want 1 (no second fetch)", got)
+	}
+	if !strings.Contains(w.Body.String(), `data-endpoint="uptime-cloud|home_authelia"`) {
+		t.Error("stale snapshot was not served on a failed refresh")
+	}
+	if got := w.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
 	}
 }

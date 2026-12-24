@@ -368,3 +368,44 @@ func equalSlices(a, b []string) bool {
 	}
 	return true
 }
+
+// #51: a zero or negative TTL reached time.NewTicker and panicked on boot, and
+// a timeout of zero marked every service unknown.
+func TestLoad_NonPositiveTTLSettingsAreAnError(t *testing.T) {
+	for _, tc := range []struct {
+		key, val string
+	}{
+		{"CACHE_TTL_SECS", "0"},
+		{"CACHE_TTL_SECS", "-5"},
+		{"UPTIME_TIMEOUT_SECS", "0"},
+		{"UPTIME_TIMEOUT_SECS", "-1"},
+	} {
+		t.Run(tc.key+"="+tc.val, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv(tc.key, tc.val)
+			_, err := Load()
+			if err == nil {
+				t.Fatalf("%s=%s: Load accepted it", tc.key, tc.val)
+			}
+			if !strings.Contains(err.Error(), tc.key) {
+				t.Fatalf("error %q does not name %s", err, tc.key)
+			}
+		})
+	}
+}
+
+func TestLoad_ValidTTLSettingsAreUsed(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("CACHE_TTL_SECS", "120")
+	t.Setenv("UPTIME_TIMEOUT_SECS", "30")
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.CacheTTL != 2*time.Minute {
+		t.Errorf("CacheTTL = %v, want 2m", c.CacheTTL)
+	}
+	if c.UptimeTimeout != 30*time.Second {
+		t.Errorf("UptimeTimeout = %v, want 30s", c.UptimeTimeout)
+	}
+}
